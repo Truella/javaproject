@@ -3,7 +3,7 @@ package com.restaurant.model;
 import java.util.Objects;
 import java.util.UUID;
 
-/** One line on an order: a menu item, quantity, and optional note. */
+/** One line on an order: a menu item, quantity, and optional note. Quantity is always > 0. */
 public class OrderLine {
   private final String id;
   private MenuItem item;
@@ -17,7 +17,7 @@ public class OrderLine {
   public OrderLine(String id, MenuItem item, int quantity, String note) {
     this.id = Objects.requireNonNull(id, "id");
     this.item = Objects.requireNonNull(item, "item");
-    this.quantity = quantity;
+    setQuantity(quantity);
     this.note = note == null ? "" : note;
   }
 
@@ -38,6 +38,9 @@ public class OrderLine {
   }
 
   public void setQuantity(int quantity) {
+    if (quantity <= 0) {
+      throw new IllegalArgumentException("quantity must be > 0, was " + quantity);
+    }
     this.quantity = quantity;
   }
 
@@ -48,6 +51,4 @@ public class OrderLine {
   public void setNote(String note) {
     this.note = note == null ? "" : note;
   }
-
-  // TODO(Stream A, A1): quantity rules, merge-duplicate-items handled by Order/OrderService.
 }
