@@ -1,5 +1,6 @@
 package com.restaurant.model;
 
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.Objects;
 import java.util.UUID;
@@ -25,12 +26,23 @@ public class Reservation {
       int partySize,
       LocalDateTime dateTime,
       int tableNumber) {
-    this.id = Objects.requireNonNull(id, "id");
-    this.guestName = Objects.requireNonNull(guestName, "guestName");
-    this.phone = Objects.requireNonNull(phone, "phone");
-    this.partySize = partySize;
-    this.dateTime = Objects.requireNonNull(dateTime, "dateTime");
+    this.id = requireText(id, "id");
+    this.guestName = requireText(guestName, "guestName");
+    this.phone = requireText(phone, "phone");
+    setPartySize(partySize);
+    setDateTime(dateTime);
+    if (tableNumber <= 0) {
+      throw new IllegalArgumentException("Table number must be positive");
+    }
     this.tableNumber = tableNumber;
+  }
+
+  private static String requireText(String value, String field) {
+    Objects.requireNonNull(value, field);
+    if (value.isBlank()) {
+      throw new IllegalArgumentException(field + " must not be blank");
+    }
+    return value.trim();
   }
 
   public String getId() {
@@ -42,7 +54,7 @@ public class Reservation {
   }
 
   public void setGuestName(String guestName) {
-    this.guestName = Objects.requireNonNull(guestName, "guestName");
+    this.guestName = requireText(guestName, "guestName");
   }
 
   public String getPhone() {
@@ -50,7 +62,7 @@ public class Reservation {
   }
 
   public void setPhone(String phone) {
-    this.phone = Objects.requireNonNull(phone, "phone");
+    this.phone = requireText(phone, "phone");
   }
 
   public int getPartySize() {
@@ -58,6 +70,9 @@ public class Reservation {
   }
 
   public void setPartySize(int partySize) {
+    if (partySize <= 0) {
+      throw new IllegalArgumentException("Party size must be positive");
+    }
     this.partySize = partySize;
   }
 
@@ -66,7 +81,11 @@ public class Reservation {
   }
 
   public void setDateTime(LocalDateTime dateTime) {
-    this.dateTime = Objects.requireNonNull(dateTime, "dateTime");
+    Objects.requireNonNull(dateTime, "dateTime");
+    if (!dateTime.isAfter(LocalDateTime.now())) {
+      throw new IllegalArgumentException("Reservation date and time must be in the future");
+    }
+    this.dateTime = dateTime;
   }
 
   public int getTableNumber() {
@@ -74,8 +93,20 @@ public class Reservation {
   }
 
   public void setTableNumber(int tableNumber) {
+    if (tableNumber <= 0) {
+      throw new IllegalArgumentException("Table number must be positive");
+    }
     this.tableNumber = tableNumber;
   }
 
-  // TODO(Stream C, C2/C3): validation (future date, partySize > 0) + slot/conflict rules.
+  public boolean overlaps(LocalDateTime otherStart, Duration slotDuration) {
+    Objects.requireNonNull(otherStart, "otherStart");
+    Objects.requireNonNull(slotDuration, "slotDuration");
+    if (slotDuration.isZero() || slotDuration.isNegative()) {
+      throw new IllegalArgumentException("Slot duration must be positive");
+    }
+    LocalDateTime thisEnd = dateTime.plus(slotDuration);
+    LocalDateTime otherEnd = otherStart.plus(slotDuration);
+    return dateTime.isBefore(otherEnd) && otherStart.isBefore(thisEnd);
+  }
 }

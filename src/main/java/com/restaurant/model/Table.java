@@ -17,6 +17,12 @@ public class Table {
   }
 
   public Table(int tableNumber, int capacity, TableStatus status) {
+    if (tableNumber <= 0) {
+      throw new IllegalArgumentException("Table number must be positive");
+    }
+    if (capacity <= 0) {
+      throw new IllegalArgumentException("Table capacity must be positive");
+    }
     this.tableNumber = tableNumber;
     this.capacity = capacity;
     this.status = Objects.requireNonNull(status, "status");
@@ -31,6 +37,9 @@ public class Table {
   }
 
   public void setCapacity(int capacity) {
+    if (capacity <= 0) {
+      throw new IllegalArgumentException("Table capacity must be positive");
+    }
     this.capacity = capacity;
   }
 
@@ -39,9 +48,41 @@ public class Table {
   }
 
   public void setStatus(TableStatus status) {
-    this.status = Objects.requireNonNull(status, "status");
+    transitionTo(Objects.requireNonNull(status, "status"));
   }
 
-  // TODO(Stream C, C1): status transitions + capacity checks.
+  public boolean canAccommodate(int partySize) {
+    if (partySize <= 0) {
+      throw new IllegalArgumentException("Party size must be positive");
+    }
+    return capacity >= partySize;
+  }
+
+  public void reserve() {
+    transitionTo(TableStatus.RESERVED);
+  }
+
+  public void seat() {
+    transitionTo(TableStatus.OCCUPIED);
+  }
+
+  public void release() {
+    transitionTo(TableStatus.AVAILABLE);
+  }
+
+  private void transitionTo(TableStatus next) {
+    boolean allowed =
+        status == next
+            || (status == TableStatus.AVAILABLE
+                && (next == TableStatus.RESERVED || next == TableStatus.OCCUPIED))
+            || (status == TableStatus.RESERVED
+                && (next == TableStatus.AVAILABLE || next == TableStatus.OCCUPIED))
+            || (status == TableStatus.OCCUPIED && next == TableStatus.AVAILABLE);
+    if (!allowed) {
+      throw new IllegalStateException("Cannot change table status from " + status + " to " + next);
+    }
+    this.status = next;
+  }
+
   // TODO(Stream A, A2): active-order association (via OrderService/OrderRepository).
 }
