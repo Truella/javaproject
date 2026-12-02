@@ -1,28 +1,32 @@
+
 package com.restaurant.model;
 
 import java.math.BigDecimal;
 import java.util.Objects;
 import java.util.UUID;
 
-/** A single sellable item. Belongs to exactly one {@link MenuCategory}. */
 public class MenuItem {
   private final String id;
   private String name;
   private BigDecimal price;
   private MenuCategory category;
 
+  // Constructor with category
   public MenuItem(String name, BigDecimal price, MenuCategory category) {
-    this.id = UUID.randomUUID().toString();
-    this.name = Objects.requireNonNull(name, "name");
-    this.price = Objects.requireNonNull(price, "price");
-    this.category = Objects.requireNonNull(category, "category");
+    this(UUID.randomUUID().toString(), name, price, category);
   }
 
+  // Constructor with ID
   public MenuItem(String id, String name, BigDecimal price, MenuCategory category) {
     this.id = Objects.requireNonNull(id, "id");
-    this.name = Objects.requireNonNull(name, "name");
-    this.price = Objects.requireNonNull(price, "price");
-    this.category = Objects.requireNonNull(category, "category");
+    setName(name);
+    setPrice(price);
+    this.category = category;
+  }
+
+  // Constructor without category
+  public MenuItem(String name, BigDecimal price) {
+    this(UUID.randomUUID().toString(), name, price, null);
   }
 
   public String getId() {
@@ -34,7 +38,11 @@ public class MenuItem {
   }
 
   public void setName(String name) {
-    this.name = Objects.requireNonNull(name, "name");
+    Objects.requireNonNull(name, "name");
+    if (name.trim().isEmpty()) {
+      throw new IllegalArgumentException("name must not be blank");
+    }
+    this.name = name.trim();
   }
 
   public BigDecimal getPrice() {
@@ -42,7 +50,11 @@ public class MenuItem {
   }
 
   public void setPrice(BigDecimal price) {
-    this.price = Objects.requireNonNull(price, "price");
+    Objects.requireNonNull(price, "price");
+    if (price.compareTo(BigDecimal.ZERO) < 0) {
+      throw new IllegalArgumentException("price must not be negative");
+    }
+    this.price = price;
   }
 
   public MenuCategory getCategory() {
@@ -50,8 +62,6 @@ public class MenuItem {
   }
 
   public void setCategory(MenuCategory category) {
-    this.category = Objects.requireNonNull(category, "category");
+    this.category = category;
   }
-
-  // TODO(Stream B, B1): validation (no negative prices) lives in MenuService, not here.
 }

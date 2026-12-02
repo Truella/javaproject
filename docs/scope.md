@@ -1,6 +1,6 @@
 # Restaurant Table Reservation & Ordering System
 
-**Language:** Java 17+ | **Build:** Maven | **Tests:** JUnit 5
+**Language:** Java 25 (latest LTS) | **Build:** Maven | **Tests:** JUnit 5
 **Team size:** 4 | **Priority:** CLI first, then a desktop UI (stretch)
 
 ## 1. Goal
