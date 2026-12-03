@@ -38,8 +38,9 @@ mvn -q compile exec:java -Dexec.mainClass=com.restaurant.App
 java -jar target/restaurant-reservation-ordering-1.0.0-SNAPSHOT.jar
 ```
 
-Current state: Phase 0 skeleton only — models, service/repository interfaces, CLI stub.
-Streams A/B/C/D build on top of these interfaces without changing them unless the team agrees.
+Current state: CLI complete (Phase 1). All streams merged: menu/persistence (B),
+orders/billing (A), tables/reservations (C), CLI + wiring (D).
+Data persists as JSON under `data/` (gitignored); seed data loads on first run.
 
 ## Layout
 
@@ -54,3 +55,52 @@ src/main/java/com/restaurant/
   ui/          stretch Swing/JavaFX (Phase 2)
   App.java     manual DI wiring + entry point
 ```
+
+## Sample session (D8)
+
+First run seeds 4 categories, 10 tables, and 3 reservations into `data/*.json`.
+
+```
+=== Main menu ===
+1. Menu   2. Tables   3. Reservations   4. Orders   5. Billing   0. Exit
+Choice: 1
+--- Menu ---
+1. Show menu
+...
+[Drinks]
+  <id>  Cola  2.50
+...
+
+=== Main menu ===
+Choice: 3 → 2. New reservation
+Guest name: Dana / Phone: 555-0104 / Party size: 2
+Date and time [yyyy-MM-dd HH:mm]: 2026-12-25 19:00
+Suggested tables (best fit first):
+  1. Table 2 (seats 2, AVAILABLE)
+Pick table (0 to cancel): 1
+Reserved table 2 for Dana (id 3f9a1c2e).
+
+=== Main menu ===
+Choice: 2 → 4. Seat party → Table number: 2   (OCCUPIED)
+Choice: 4 → 1. Open order for table → 2
+       → 3. Add item → Drinks → Cola → Quantity: 2
+Choice: 5 → 1. Show bill for table → 2
+
+Bill for table 2  (order 9b2de4f1)
+------------------------------------------------
+[Drinks]
+  Cola                      2 x   2.50 =    5.00
+------------------------------------------------
+  Subtotal (Drinks)                 5.00
+  Subtotal                          5.00
+  Discount                         -1.00
+  Tax                               0.40
+  Service charge                    2.00
+  TOTAL                             6.40
+Choice: 5 → 3. Pay and release table → confirm y
+Paid. Table 2 is free.
+```
+
+Billing rules wired in `App.java`: 20% off Drinks, 10% tax, 2.00 flat
+service charge. Math: subtotal 5.00 − discount 1.00 = taxable 4.00;
+tax 0.40 + service 2.00 = total 6.40.

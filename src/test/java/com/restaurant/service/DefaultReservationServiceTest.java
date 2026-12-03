@@ -33,7 +33,7 @@ class DefaultReservationServiceTest {
     tables = new FakeTables();
     reservationService = new DefaultReservationService(reservations, tables);
     tableService = new DefaultTableService(tables, reservations);
-    bookingTime = LocalDateTime.now().plusDays(2).withSecond(0).withNano(0);
+    bookingTime = LocalDate.now().plusDays(2).atTime(12, 0);
     tables.save(new Table(1, 2));
     tables.save(new Table(2, 4));
     tables.save(new Table(3, 6));
