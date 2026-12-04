@@ -10,7 +10,6 @@ import java.awt.GridLayout;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
-import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
 import javax.swing.DefaultListModel;
@@ -31,16 +30,15 @@ import javax.swing.SpinnerNumberModel;
  * {@link ReservationService} and {@link TableService} only.
  */
 public class ReservationsPanel extends JPanel {
-  private static final DateTimeFormatter DATE_FMT = DateTimeFormatter.ISO_LOCAL_DATE;
   private static final DateTimeFormatter DATETIME_FMT =
       DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
 
   private final transient ReservationService reservations;
   private final transient TableService tables;
-  private final JTextField dateField = new JTextField(LocalDate.now().toString(), 12);
+  private final DateTimePicker datePicker = new DateTimePicker(false);
+  private final DateTimePicker whenPicker = new DateTimePicker(true);
   private final JTextField guestField = new JTextField(12);
   private final JTextField phoneField = new JTextField(10);
-  private final JTextField whenField = new JTextField(16);
   private final JSpinner partySpinner = new JSpinner(new SpinnerNumberModel(2, 1, 50, 1));
   private final JComboBox<String> tableBox = new JComboBox<>();
   private final DefaultListModel<String> listModel = new DefaultListModel<>();
@@ -55,9 +53,9 @@ public class ReservationsPanel extends JPanel {
 
     JPanel top = new JPanel(new GridLayout(0, 1, 4, 4));
     JPanel dateRow = new JPanel(new FlowLayout(FlowLayout.LEFT));
-    JButton listBtn = new JButton("List by date (yyyy-MM-dd)");
+    JButton listBtn = new JButton("List by date");
     dateRow.add(new JLabel("Date:"));
-    dateRow.add(dateField);
+    dateRow.add(datePicker);
     dateRow.add(listBtn);
     top.add(dateRow);
 
@@ -74,8 +72,8 @@ public class ReservationsPanel extends JPanel {
     JButton checkBtn = new JButton("Check availability");
     JButton reserveBtn = new JButton("Reserve");
     JButton cancelBtn = new JButton("Cancel selected");
-    whenRow.add(new JLabel("When (yyyy-MM-dd HH:mm):"));
-    whenRow.add(whenField);
+    whenRow.add(new JLabel("When:"));
+    whenRow.add(whenPicker);
     whenRow.add(new JLabel("Table:"));
     whenRow.add(tableBox);
     whenRow.add(checkBtn);
@@ -109,11 +107,13 @@ public class ReservationsPanel extends JPanel {
       }
     });
     listByDate();
+    // Sensible default: tomorrow evening. Service still validates future dates.
+    whenPicker.setDateTime(LocalDate.now().plusDays(1).atTime(19, 0));
   }
 
   private void listByDate() {
     try {
-      LocalDate date = LocalDate.parse(dateField.getText().trim(), DATE_FMT);
+      LocalDate date = datePicker.getLocalDate();
       shown.clear();
       shown.addAll(reservations.listByDate(date));
       listModel.clear();
@@ -123,8 +123,6 @@ public class ReservationsPanel extends JPanel {
             + ", id " + shortId(r.getId()) + ")");
       }
       message(shown.isEmpty() ? "(no reservations on " + date + ")" : shown.size() + " found.");
-    } catch (DateTimeParseException ex) {
-      message("Bad date. Use yyyy-MM-dd.");
     } catch (IllegalArgumentException | IllegalStateException ex) {
       message("Error: " + ex.getMessage());
     }
@@ -132,7 +130,7 @@ public class ReservationsPanel extends JPanel {
 
   private void checkAvailability() {
     try {
-      LocalDateTime when = LocalDateTime.parse(whenField.getText().trim(), DATETIME_FMT);
+      LocalDateTime when = whenPicker.getDateTime();
       int party = (Integer) partySpinner.getValue();
       List<Table> options = tables.getAvailableTables(when, party);
       tableBox.removeAllItems();
@@ -141,8 +139,6 @@ public class ReservationsPanel extends JPanel {
       }
       message(options.isEmpty() ? "No tables fit that party at that time."
           : options.size() + " table(s) available (best fit first).");
-    } catch (DateTimeParseException ex) {
-      message("Bad date/time. Use yyyy-MM-dd HH:mm.");
     } catch (IllegalArgumentException | IllegalStateException ex) {
       message("Error: " + ex.getMessage());
     }
@@ -150,7 +146,7 @@ public class ReservationsPanel extends JPanel {
 
   private void reserve() {
     try {
-      LocalDateTime when = LocalDateTime.parse(whenField.getText().trim(), DATETIME_FMT);
+      LocalDateTime when = whenPicker.getDateTime();
       Object sel = tableBox.getSelectedItem();
       if (sel == null) {
         message("Check availability first, then pick a table.");
@@ -162,8 +158,6 @@ public class ReservationsPanel extends JPanel {
       message("Reserved table " + created.getTableNumber() + " for "
           + created.getGuestName() + " (id " + shortId(created.getId()) + ").");
       listByDate();
-    } catch (DateTimeParseException ex) {
-      message("Bad date/time. Use yyyy-MM-dd HH:mm.");
     } catch (IllegalArgumentException | IllegalStateException ex) {
       message("Error: " + ex.getMessage());
     }
