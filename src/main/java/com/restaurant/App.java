@@ -20,6 +20,7 @@ import com.restaurant.service.DefaultMenuService;
 import com.restaurant.service.DefaultOrderService;
 import com.restaurant.service.DefaultReservationService;
 import com.restaurant.service.DefaultTableService;
+import com.restaurant.ui.UiLauncher;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Scanner;
@@ -45,13 +46,19 @@ public class App {
         new FlatServiceCharge(new BigDecimal("2.00")));
 
     InputHelper input = new InputHelper(new Scanner(System.in));
-    new MainMenu(
-        input,
-        new DefaultMenuService(menus),
-        new DefaultTableService(tables, reservations),
-        new DefaultReservationService(reservations, tables),
-        new DefaultOrderService(orders, menus, tables),
-        billing)
+    var menuService = new DefaultMenuService(menus);
+    var tableService = new DefaultTableService(tables, reservations);
+    var reservationService = new DefaultReservationService(reservations, tables);
+    var orderService = new DefaultOrderService(orders, menus, tables);
+    for (String arg : args) {
+      if (arg.equalsIgnoreCase("--ui") || arg.equalsIgnoreCase("ui")
+          || arg.equalsIgnoreCase("--gui") || arg.equalsIgnoreCase("gui")) {
+        UiLauncher.launch(
+            menuService, tableService, reservationService, orderService, billing);
+        return;
+      }
+    }
+    new MainMenu(input, menuService, tableService, reservationService, orderService, billing)
         .run();
   }
 }

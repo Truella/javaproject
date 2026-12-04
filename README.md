@@ -104,3 +104,21 @@ Paid. Table 2 is free.
 Billing rules wired in `App.java`: 20% off Drinks, 10% tax, 2.00 flat
 service charge. Math: subtotal 5.00 − discount 1.00 = taxable 4.00;
 tax 0.40 + service 2.00 = total 6.40.
+
+## Desktop UI (Phase 2, Stream D)
+
+Same service layer as the CLI — no business logic in the UI, service calls only.
+
+```bash
+mvn -q compile exec:java -Dexec.mainClass=com.restaurant.App -Dexec.args="--ui"
+# or without Maven (uses lib/*.jar):
+javac -cp "lib/gson-2.11.0.jar" -d out $(find src/main/java -name "*.java")
+java -cp "out:lib/gson-2.11.0.jar" com.restaurant.App --ui
+```
+
+Tabs: **Tables** (colour-coded floor view: green AVAILABLE, orange RESERVED,
+red OCCUPIED; add/remove/seat/release), **Reservations** (list by date,
+check availability, reserve, cancel), **Orders** (open/load order, add items
+by category with live bill panel, remove/change quantity), **Billing** (itemised
+bill, split preview, pay and release), **Menu** (add categories/items, remove
+items, grouped view).
