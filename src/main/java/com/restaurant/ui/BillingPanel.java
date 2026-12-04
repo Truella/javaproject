@@ -62,6 +62,12 @@ public class BillingPanel extends JPanel {
     payBtn.addActionListener(e -> payAndRelease());
   }
 
+  /** Jump entry point: pre-fill a table and show its bill (used by the Tables tab). */
+  public void showTable(int tableNo) {
+    tableSpinner.setValue(tableNo);
+    showBill();
+  }
+
   private Optional<Order> activeOrder() {
     Optional<Order> active = orders.getActiveOrder((Integer) tableSpinner.getValue());
     if (active.isEmpty()) {

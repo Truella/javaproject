@@ -182,8 +182,7 @@ public class OrdersPanel extends JPanel {
     return orders.getActiveOrder((Integer) tableSpinner.getValue());
   }
 
-  public final void reloadMenu() {
-    try {
+  public final void reloadMenu() {    try {
       categories.clear();
       categories.addAll(menus.getCategories());
       categories.sort(Comparator.comparing(MenuCategory::getName));
@@ -214,6 +213,12 @@ public class OrdersPanel extends JPanel {
     for (MenuItem i : all) {
       itemModel.addElement(i.getName() + "  " + i.getPrice().toPlainString());
     }
+  }
+
+  /** Jump entry point: pre-fill a table and load its order (used by the Tables tab). */
+  public void showTable(int tableNo) {
+    tableSpinner.setValue(tableNo);
+    refreshLines();
   }
 
   private void refreshLines() {

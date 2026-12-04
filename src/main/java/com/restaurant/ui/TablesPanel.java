@@ -6,6 +6,7 @@ import java.awt.BorderLayout;
 import java.awt.FlowLayout;
 import java.awt.GridLayout;
 import java.util.List;
+import java.util.function.Consumer;
 import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
@@ -24,6 +25,18 @@ public class TablesPanel extends JPanel {
   private final JPanel floor = new JPanel();
   private final JLabel status = new JLabel(" ");
   private final JSpinner tableNo = new JSpinner(new SpinnerNumberModel(1, 1, 999, 1));
+  private Consumer<Integer> onSeatAndOrder = n -> {};
+  private Consumer<Integer> onBillTable = n -> {};
+
+  /** Jump action: seat the table, open its order, and switch to the Orders tab. */
+  public void setOnSeatAndOrder(Consumer<Integer> action) {
+    this.onSeatAndOrder = action;
+  }
+
+  /** Jump action: switch to the Billing tab with this table pre-filled. */
+  public void setOnBillTable(Consumer<Integer> action) {
+    this.onBillTable = action;
+  }
 
   public TablesPanel(TableService tables) {
     super(new BorderLayout(UiTheme.TILE_HGAP, UiTheme.TILE_VGAP));
@@ -40,6 +53,10 @@ public class TablesPanel extends JPanel {
     JButton remove = new JButton("Remove");
     JButton seat = new JButton("Seat");
     JButton release = new JButton("Release");
+    JButton seatAndOrder = new JButton("Seat & order \u2192");
+    seatAndOrder.setToolTipText("Seat this table, open its order, and jump to Orders");
+    JButton billTable = new JButton("Bill table \u2192");
+    billTable.setToolTipText("Jump to Billing for this table");
     controls.add(new JLabel("Table:"));
     controls.add(tableNo);
     controls.add(new JLabel("Seats:"));
@@ -48,6 +65,8 @@ public class TablesPanel extends JPanel {
     controls.add(remove);
     controls.add(seat);
     controls.add(release);
+    controls.add(seatAndOrder);
+    controls.add(billTable);
     controls.add(refresh);
     add(controls, BorderLayout.NORTH);
 
@@ -76,6 +95,8 @@ public class TablesPanel extends JPanel {
       tables.release((Integer) tableNo.getValue());
       reload();
     }));
+    seatAndOrder.addActionListener(e -> onSeatAndOrder.accept((Integer) tableNo.getValue()));
+    billTable.addActionListener(e -> onBillTable.accept((Integer) tableNo.getValue()));
     reload();
   }
 

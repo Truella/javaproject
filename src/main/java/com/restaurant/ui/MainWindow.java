@@ -23,6 +23,8 @@ import javax.swing.WindowConstants;
  * Owner: Stream D (Phase 2). Wires services to panels; no business logic here.
  */
 public class MainWindow extends JFrame {
+  private final transient TableService tables;
+  private final transient OrderService orders;
   private final JLabel statusBar = new JLabel("Ready.");
   private final CardLayout cards = new CardLayout();
   private final JPanel cardPanel = new JPanel(cards);
@@ -35,6 +37,8 @@ public class MainWindow extends JFrame {
     setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
     setLayout(new BorderLayout());
     getContentPane().setBackground(UiTheme.BACKGROUND);
+    this.tables = tables;
+    this.orders = orders;
 
     TablesPanel tablesPanel = new TablesPanel(tables);
     ReservationsPanel reservationsPanel = new ReservationsPanel(reservations, tables);
@@ -47,6 +51,29 @@ public class MainWindow extends JFrame {
     cardPanel.add(ordersPanel, "Orders");
     cardPanel.add(billingPanel, "Billing");
     cardPanel.add(menuPanel, "Menu");
+
+    tablesPanel.setOnSeatAndOrder(tableNo -> {
+      try {
+        tables.seat(tableNo);
+      } catch (IllegalArgumentException | IllegalStateException ex) {
+        statusBar.setText("Could not seat table " + tableNo + ": " + ex.getMessage());
+        javax.swing.JOptionPane.showMessageDialog(this,
+            "Could not seat table " + tableNo + ": " + ex.getMessage(),
+            "Tables", javax.swing.JOptionPane.ERROR_MESSAGE);
+        return;
+      }
+      try {
+        orders.openOrder(tableNo);
+      } catch (IllegalArgumentException | IllegalStateException alreadyOpen) {
+        // Table already has an order — just continue to it.
+      }
+      show("Orders", tablesPanel, ordersPanel, menuPanel);
+      ordersPanel.showTable(tableNo);
+    });
+    tablesPanel.setOnBillTable(tableNo -> {
+      show("Billing", tablesPanel, ordersPanel, menuPanel);
+      billingPanel.showTable(tableNo);
+    });
 
     JPanel sidebar = new JPanel(new GridLayout(0, 1, 0, 6));
     sidebar.setBorder(BorderFactory.createEmptyBorder(
