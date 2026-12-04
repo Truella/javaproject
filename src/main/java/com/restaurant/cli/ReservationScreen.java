@@ -25,11 +25,11 @@ public class ReservationScreen {
 
   public void run() {
     while (true) {
-      System.out.println("\n--- Reservations ---");
-      System.out.println("1. List by date");
-      System.out.println("2. New reservation");
-      System.out.println("3. Cancel reservation");
-      System.out.println("0. Back");
+      System.out.println("\n--- Reservations: book, list, and cancel ---");
+      System.out.println("1. List reservations on a date");
+      System.out.println("2. Make a reservation (we suggest a table that fits)");
+      System.out.println("3. Cancel a reservation");
+      System.out.println("0. Back to main menu");
       int choice = in.readInt("Choice");
       try {
         switch (choice) {
@@ -39,7 +39,7 @@ public class ReservationScreen {
           case 0 -> {
             return;
           }
-          default -> System.out.println("Unknown choice.");
+          default -> System.out.println("Unknown choice — enter a number 0-3.");
         }
       } catch (IllegalArgumentException | IllegalStateException e) {
         System.out.println("Error: " + e.getMessage());
@@ -78,7 +78,7 @@ public class ReservationScreen {
       System.out.printf("  %d. Table %d (seats %d, %s)%n",
           i + 1, t.getTableNumber(), t.getCapacity(), t.getStatus());
     }
-    int pick = in.readInt("Pick table (0 to cancel)", 0);
+    int pick = in.readInt("Pick table number from the list above (0 to cancel)", 0);
     if (pick == 0 || pick > options.size()) {
       return;
     }

@@ -54,13 +54,14 @@ public class MainMenu {
 
   private void runLoop() {
     System.out.println("Welcome to the Restaurant Reservation & Ordering System.");
+    System.out.println("Type a number and press Enter. 0 goes back (or exits here).");
     while (true) {
       System.out.println("\n=== Main menu ===");
-      System.out.println("1. Menu");
-      System.out.println("2. Tables");
-      System.out.println("3. Reservations");
-      System.out.println("4. Orders");
-      System.out.println("5. Billing");
+      System.out.println("1. Menu — browse and edit categories and items");
+      System.out.println("2. Tables — list status, add tables, seat and release guests");
+      System.out.println("3. Reservations — list by date, book, and cancel");
+      System.out.println("4. Orders — open an order, add/remove items, change quantities");
+      System.out.println("5. Billing — show the bill, preview a split, take payment");
       System.out.println("0. Exit");
       try {
         int choice = in.readInt("Choice");
@@ -74,7 +75,7 @@ public class MainMenu {
             System.out.println("Goodbye.");
             return;
           }
-          default -> System.out.println("Unknown choice.");
+          default -> System.out.println("Unknown choice — enter a number 0-5.");
         }
       } catch (InputHelper.EndOfInputException e) {
         System.out.println("\nGoodbye.");

@@ -22,12 +22,12 @@ public class MenuScreen {
 
   public void run() {
     while (true) {
-      System.out.println("\n--- Menu ---");
-      System.out.println("1. Show menu");
-      System.out.println("2. Add category");
-      System.out.println("3. Add item");
-      System.out.println("4. Remove item");
-      System.out.println("0. Back");
+      System.out.println("\n--- Menu: categories and items ---");
+      System.out.println("1. Show the full menu");
+      System.out.println("2. Add a category");
+      System.out.println("3. Add an item to a category");
+      System.out.println("4. Remove an item");
+      System.out.println("0. Back to main menu");
       int choice = in.readInt("Choice");
       try {
         switch (choice) {
@@ -38,7 +38,7 @@ public class MenuScreen {
           case 0 -> {
             return;
           }
-          default -> System.out.println("Unknown choice.");
+          default -> System.out.println("Unknown choice — enter a number 0-4.");
         }
       } catch (IllegalArgumentException e) {
         System.out.println("Error: " + e.getMessage());

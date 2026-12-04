@@ -19,13 +19,13 @@ public class TableScreen {
 
   public void run() {
     while (true) {
-      System.out.println("\n--- Tables ---");
-      System.out.println("1. List tables");
-      System.out.println("2. Add table");
-      System.out.println("3. Remove table");
-      System.out.println("4. Seat party (walk-in or reserved)");
-      System.out.println("5. Release table");
-      System.out.println("0. Back");
+      System.out.println("\n--- Tables: status, seating, and freeing tables ---");
+      System.out.println("1. List tables and their status");
+      System.out.println("2. Add a table");
+      System.out.println("3. Remove a table");
+      System.out.println("4. Seat a party (walk-in or reserved)");
+      System.out.println("5. Release a table (back to AVAILABLE)");
+      System.out.println("0. Back to main menu");
       int choice = in.readInt("Choice");
       try {
         switch (choice) {
@@ -37,7 +37,7 @@ public class TableScreen {
           case 0 -> {
             return;
           }
-          default -> System.out.println("Unknown choice.");
+          default -> System.out.println("Unknown choice — enter a number 0-5.");
         }
       } catch (IllegalArgumentException | IllegalStateException e) {
         System.out.println("Error: " + e.getMessage());

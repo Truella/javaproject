@@ -30,13 +30,13 @@ public class OrderScreen {
 
   public void run() {
     while (true) {
-      System.out.println("\n--- Orders ---");
-      System.out.println("1. Open order for table");
-      System.out.println("2. Show active order");
-      System.out.println("3. Add item to order");
-      System.out.println("4. Remove line from order");
-      System.out.println("5. Change line quantity");
-      System.out.println("0. Back");
+      System.out.println("\n--- Orders: one open order per table ---");
+      System.out.println("1. Open an order for a table (seat the table first)");
+      System.out.println("2. Show the active order on a table");
+      System.out.println("3. Add an item to the order");
+      System.out.println("4. Remove a line from the order");
+      System.out.println("5. Change a line's quantity");
+      System.out.println("0. Back to main menu");
       int choice = in.readInt("Choice");
       try {
         switch (choice) {
@@ -48,7 +48,7 @@ public class OrderScreen {
           case 0 -> {
             return;
           }
-          default -> System.out.println("Unknown choice.");
+          default -> System.out.println("Unknown choice — enter a number 0-5.");
         }
       } catch (IllegalArgumentException | IllegalStateException e) {
         System.out.println("Error: " + e.getMessage());
@@ -122,7 +122,8 @@ public class OrderScreen {
     int tableNo = in.readInt("Table number", 1);
     Optional<Order> active = orders.getActiveOrder(tableNo);
     if (active.isEmpty()) {
-      System.out.println("(no active order for table " + tableNo + ")");
+      System.out.println("(no open order on table " + tableNo
+          + " — use option 1 to open one, after seating the table)");
     }
     return active;
   }

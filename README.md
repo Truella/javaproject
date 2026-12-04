@@ -62,29 +62,34 @@ First run seeds 4 categories, 10 tables, and 3 reservations into `data/*.json`.
 
 ```
 === Main menu ===
-1. Menu   2. Tables   3. Reservations   4. Orders   5. Billing   0. Exit
+1. Menu — browse and edit categories and items
+2. Tables — list status, seat and release guests
+3. Reservations — list by date, book, and cancel
+4. Orders — open an order, add/remove items
+5. Billing — show the bill, split, take payment
+0. Exit
 Choice: 1
---- Menu ---
-1. Show menu
+--- Menu: categories and items ---
+1. Show the full menu
 ...
 [Drinks]
   <id>  Cola  2.50
 ...
 
 === Main menu ===
-Choice: 3 → 2. New reservation
+Choice: 3 → 2. Make a reservation
 Guest name: Dana / Phone: 555-0104 / Party size: 2
 Date and time [yyyy-MM-dd HH:mm]: 2026-12-25 19:00
 Suggested tables (best fit first):
   1. Table 2 (seats 2, AVAILABLE)
-Pick table (0 to cancel): 1
+Pick table number from the list above (0 to cancel): 1
 Reserved table 2 for Dana (id 3f9a1c2e).
 
 === Main menu ===
-Choice: 2 → 4. Seat party → Table number: 2   (OCCUPIED)
-Choice: 4 → 1. Open order for table → 2
-       → 3. Add item → Drinks → Cola → Quantity: 2
-Choice: 5 → 1. Show bill for table → 2
+Choice: 2 → 4. Seat a party → Table number: 2   (OCCUPIED)
+Choice: 4 → 1. Open an order for a table → 2
+       → 3. Add an item to the order → Drinks → Cola → Quantity: 2
+Choice: 5 → 1. Show the bill for a table → 2
 
 Bill for table 2  (order 9b2de4f1)
 ------------------------------------------------
@@ -97,7 +102,7 @@ Bill for table 2  (order 9b2de4f1)
   Tax                               0.40
   Service charge                    2.00
   TOTAL                             6.40
-Choice: 5 → 3. Pay and release table → confirm y
+Choice: 5 → 3. Take payment and free the table → confirm y
 Paid. Table 2 is free.
 ```
 

@@ -30,11 +30,11 @@ public class BillingScreen {
 
   public void run() {
     while (true) {
-      System.out.println("\n--- Billing ---");
-      System.out.println("1. Show bill for table");
-      System.out.println("2. Split bill preview");
-      System.out.println("3. Pay and release table");
-      System.out.println("0. Back");
+      System.out.println("\n--- Billing: computed live from the order, never stored ---");
+      System.out.println("1. Show the bill for a table");
+      System.out.println("2. Preview an even split between N people");
+      System.out.println("3. Take payment and free the table");
+      System.out.println("0. Back to main menu");
       int choice = in.readInt("Choice");
       try {
         switch (choice) {
@@ -44,7 +44,7 @@ public class BillingScreen {
           case 0 -> {
             return;
           }
-          default -> System.out.println("Unknown choice.");
+          default -> System.out.println("Unknown choice — enter a number 0-3.");
         }
       } catch (IllegalArgumentException | IllegalStateException e) {
         System.out.println("Error: " + e.getMessage());
@@ -56,7 +56,8 @@ public class BillingScreen {
     int tableNo = in.readInt("Table number", 1);
     Optional<Order> active = orders.getActiveOrder(tableNo);
     if (active.isEmpty()) {
-      System.out.println("(no active order for table " + tableNo + ")");
+      System.out.println("(no open order on table " + tableNo
+          + " — open one under Orders first)");
     }
     return active;
   }
