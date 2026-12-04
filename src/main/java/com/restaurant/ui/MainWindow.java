@@ -6,17 +6,28 @@ import com.restaurant.service.OrderService;
 import com.restaurant.service.ReservationService;
 import com.restaurant.service.TableService;
 import java.awt.BorderLayout;
+import java.awt.CardLayout;
+import java.awt.Dimension;
+import java.awt.GridLayout;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import javax.swing.BorderFactory;
+import javax.swing.JButton;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
-import javax.swing.JTabbedPane;
+import javax.swing.JPanel;
 import javax.swing.WindowConstants;
 
 /**
- * Main window + tab navigation. Owner: Stream D (Phase 2).
- * Wires already-built services to panels; no business logic here.
+ * Main window with sidebar navigation (web/mobile-style).
+ * Owner: Stream D (Phase 2). Wires services to panels; no business logic here.
  */
 public class MainWindow extends JFrame {
   private final JLabel statusBar = new JLabel("Ready.");
+  private final CardLayout cards = new CardLayout();
+  private final JPanel cardPanel = new JPanel(cards);
+  private final Map<String, JButton> navButtons = new LinkedHashMap<>();
+  private String current = "";
 
   public MainWindow(MenuService menus, TableService tables,
       ReservationService reservations, OrderService orders, BillingService billing) {
@@ -31,28 +42,52 @@ public class MainWindow extends JFrame {
     BillingPanel billingPanel = new BillingPanel(orders, billing, tables);
     MenuPanel menuPanel = new MenuPanel(menus);
 
-    JTabbedPane tabs = new JTabbedPane();
-    tabs.addTab("Tables", tablesPanel);
-    tabs.addTab("Reservations", reservationsPanel);
-    tabs.addTab("Orders", ordersPanel);
-    tabs.addTab("Billing", billingPanel);
-    tabs.addTab("Menu", menuPanel);
-    // Refresh the order screen's menu copy whenever the user switches to it.
-    tabs.addChangeListener(e -> {
-      if (tabs.getSelectedComponent() == ordersPanel) {
-        ordersPanel.reloadMenu();
-      } else if (tabs.getSelectedComponent() == tablesPanel) {
-        tablesPanel.reload();
-      } else if (tabs.getSelectedComponent() == menuPanel) {
-        menuPanel.reload();
-      }
-    });
-    add(tabs, BorderLayout.CENTER);
+    cardPanel.add(tablesPanel, "Tables");
+    cardPanel.add(reservationsPanel, "Reservations");
+    cardPanel.add(ordersPanel, "Orders");
+    cardPanel.add(billingPanel, "Billing");
+    cardPanel.add(menuPanel, "Menu");
+
+    JPanel sidebar = new JPanel(new GridLayout(0, 1, 0, 6));
+    sidebar.setBorder(BorderFactory.createEmptyBorder(
+        UiTheme.PAD, UiTheme.PAD, UiTheme.PAD, UiTheme.PAD));
+    sidebar.setPreferredSize(new Dimension(160, 0));
+    for (String name : new String[]{"Tables", "Reservations", "Orders", "Billing", "Menu"}) {
+      JButton btn = new JButton(name);
+      btn.setFocusable(false);
+      btn.addActionListener(e -> show(name, tablesPanel, ordersPanel, menuPanel));
+      navButtons.put(name, btn);
+      sidebar.add(btn);
+    }
+    add(sidebar, BorderLayout.WEST);
+
+    JLabel header = new JLabel("Restaurant");
+    header.setFont(UiTheme.HEADER);
+    header.setBorder(BorderFactory.createEmptyBorder(8, 12, 8, 12));
+    add(header, BorderLayout.NORTH);
+
+    add(cardPanel, BorderLayout.CENTER);
 
     statusBar.setBorder(UiTheme.panelPadding());
     add(statusBar, BorderLayout.SOUTH);
 
-    setSize(960, 640);
+    show("Tables", tablesPanel, ordersPanel, menuPanel);
+    setSize(1024, 680);
     setLocationByPlatform(true);
+  }
+
+  private void show(String name, TablesPanel tablesPanel,
+      OrdersPanel ordersPanel, MenuPanel menuPanel) {
+    current = name;
+    cards.show(cardPanel, name);
+    navButtons.forEach((key, btn) -> btn.setEnabled(!key.equals(current)));
+    statusBar.setText(name);
+    if (name.equals("Orders")) {
+      ordersPanel.reloadMenu();
+    } else if (name.equals("Tables")) {
+      tablesPanel.reload();
+    } else if (name.equals("Menu")) {
+      menuPanel.reload();
+    }
   }
 }

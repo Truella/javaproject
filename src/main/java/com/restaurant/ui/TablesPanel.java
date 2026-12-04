@@ -3,9 +3,8 @@ package com.restaurant.ui;
 import com.restaurant.model.Table;
 import com.restaurant.service.TableService;
 import java.awt.BorderLayout;
-import java.awt.Color;
-import java.awt.Component;
 import java.awt.FlowLayout;
+import java.awt.GridLayout;
 import java.util.List;
 import javax.swing.JButton;
 import javax.swing.JLabel;
@@ -13,31 +12,28 @@ import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JSpinner;
-import javax.swing.JTable;
 import javax.swing.SpinnerNumberModel;
-import javax.swing.table.AbstractTableModel;
-import javax.swing.table.DefaultTableCellRenderer;
+import javax.swing.border.LineBorder;
 
 /**
- * Table floor view: colour-coded status, add/remove/seat/release.
+ * Table floor view: tile per table, colour-coded by status (tap a tile to select it).
  * Talks to {@link TableService} only.
  */
 public class TablesPanel extends JPanel {
   private final transient TableService tables;
-  private final TablesModel model = new TablesModel();
+  private final JPanel floor = new JPanel();
   private final JLabel status = new JLabel(" ");
+  private final JSpinner tableNo = new JSpinner(new SpinnerNumberModel(1, 1, 999, 1));
 
   public TablesPanel(TableService tables) {
-    super(new BorderLayout());
+    super(new BorderLayout(UiTheme.TILE_HGAP, UiTheme.TILE_VGAP));
     this.tables = tables;
     setBorder(UiTheme.panelPadding());
 
-    JTable grid = new JTable(model);
-    grid.getColumnModel().getColumn(2).setCellRenderer(new StatusRenderer());
-    add(new JScrollPane(grid), BorderLayout.CENTER);
+    floor.setLayout(new GridLayout(0, 4, UiTheme.TILE_HGAP, UiTheme.TILE_VGAP));
+    add(new JScrollPane(floor), BorderLayout.CENTER);
 
     JPanel controls = new JPanel(new FlowLayout(FlowLayout.LEFT));
-    JSpinner tableNo = new JSpinner(new SpinnerNumberModel(1, 1, 999, 1));
     JSpinner capacity = new JSpinner(new SpinnerNumberModel(2, 1, 50, 1));
     JButton refresh = new JButton("Refresh");
     JButton add = new JButton("Add");
@@ -54,7 +50,14 @@ public class TablesPanel extends JPanel {
     controls.add(release);
     controls.add(refresh);
     add(controls, BorderLayout.NORTH);
-    add(status, BorderLayout.SOUTH);
+
+    JLabel legend = new JLabel(
+        "\u25A0 Available   \u25A0 Reserved   \u25A0 Occupied  (tap a tile to select)");
+    legend.setForeground(java.awt.Color.DARK_GRAY);
+    JPanel south = new JPanel(new BorderLayout());
+    south.add(legend, BorderLayout.NORTH);
+    south.add(status, BorderLayout.SOUTH);
+    add(south, BorderLayout.SOUTH);
 
     refresh.addActionListener(e -> reload());
     add.addActionListener(e -> call(() -> {
@@ -76,8 +79,38 @@ public class TablesPanel extends JPanel {
     reload();
   }
 
-  public void reload() {
-    call(() -> model.setRows(tables.getAllTables()));
+  public final void reload() {
+    try {
+      List<Table> all = tables.getAllTables();
+      floor.removeAll();
+      for (Table t : all) {
+        floor.add(tile(t));
+      }
+      if (all.isEmpty()) {
+        floor.add(new JLabel("(no tables yet — add one above)"));
+      }
+      floor.revalidate();
+      floor.repaint();
+      status.setText(all.size() + " table(s).");
+    } catch (IllegalArgumentException | IllegalStateException ex) {
+      status.setText("Error: " + ex.getMessage());
+      JOptionPane.showMessageDialog(this, ex.getMessage(), "Tables",
+          JOptionPane.ERROR_MESSAGE);
+    }
+  }
+
+  private JButton tile(Table t) {
+    String label = "<html><center>T" + t.getTableNumber()
+        + "<br>seats " + t.getCapacity()
+        + "<br>" + t.getStatus().name() + "</center></html>";
+    JButton tile = new JButton(label);
+    tile.setFont(UiTheme.TILE);
+    tile.setBackground(UiTheme.statusTint(t.getStatus().name()));
+    tile.setBorder(new LineBorder(UiTheme.statusColor(t.getStatus().name()), 2));
+    tile.setToolTipText("Table " + t.getTableNumber() + ", " + t.getStatus().name()
+        + " — click to select");
+    tile.addActionListener(e -> tableNo.setValue(t.getTableNumber()));
+    return tile;
   }
 
   private void call(Runnable action) {
@@ -88,43 +121,6 @@ public class TablesPanel extends JPanel {
       status.setText("Error: " + ex.getMessage());
       JOptionPane.showMessageDialog(this, ex.getMessage(), "Tables",
           JOptionPane.ERROR_MESSAGE);
-    }
-  }
-
-  private static final class TablesModel extends AbstractTableModel {
-    private List<Table> rows = List.of();
-    private final String[] cols = {"Table", "Capacity", "Status"};
-
-    void setRows(List<Table> rows) {
-      this.rows = List.copyOf(rows);
-      fireTableDataChanged();
-    }
-
-    @Override public int getRowCount() { return rows.size(); }
-    @Override public int getColumnCount() { return cols.length; }
-    @Override public String getColumnName(int c) { return cols[c]; }
-    @Override public Object getValueAt(int r, int c) {
-      Table t = rows.get(r);
-      return switch (c) {
-        case 0 -> t.getTableNumber();
-        case 1 -> t.getCapacity();
-        default -> t.getStatus().name();
-      };
-    }
-  }
-
-  private static final class StatusRenderer extends DefaultTableCellRenderer {
-    @Override
-    public Component getTableCellRendererComponent(JTable table, Object value,
-        boolean selected, boolean focus, int row, int col) {
-      Component c = super.getTableCellRendererComponent(
-          table, value, selected, focus, row, col);
-      if (!selected && value != null) {
-        c.setForeground(UiTheme.statusColor(value.toString()));
-      } else {
-        c.setForeground(selected ? Color.WHITE : Color.BLACK);
-      }
-      return c;
     }
   }
 }
