@@ -173,21 +173,26 @@ const $ = (id) => document.getElementById(id);
 let currentOrderId = null;
 const currentOrder = () => db.orders.find((o) => o.id === currentOrderId) || null;
 
+function selectedTableNo(id) {
+  const v = $(id).value;
+  return v ? Number(v) : null;
+}
+function updateTableStatusLine() {
+  const no = selectedTableNo('tableActionSel');
+  const t = no ? tableByNo(no) : null;
+  $('tableStatusLine').textContent = t ? `Seats ${t.capacity}, currently ${t.status}.` : '';
+}
 function renderTables() {
-  const grid = $('floorGrid');
-  grid.innerHTML = [...db.tables].sort((a, b) => a.number - b.number).map((t) => `
-    <div class="table-card ${t.status}">
-      <b>Table ${t.number}</b> <span class="meta">seats ${t.capacity}</span><br/>
-      <span class="st">${t.status}</span>
-      <div class="btns">
-        ${t.status !== 'OCCUPIED' ? `<button class="btn btn-sm" data-seat="${t.number}">Seat</button>` : ''}
-        ${t.status === 'OCCUPIED' ? `<button class="btn btn-sm" data-release="${t.number}">Release</button>` : ''}
-        ${t.status === 'AVAILABLE' ? `<button class="btn btn-sm btn-ghost" data-del="${t.number}">Remove</button>` : ''}
-      </div>
-    </div>`).join('') || '<p class="hint">No tables yet.</p>';
-  grid.querySelectorAll('[data-seat]').forEach((b) => b.onclick = () => mutate(() => seat(Number(b.dataset.seat))));
-  grid.querySelectorAll('[data-release]').forEach((b) => b.onclick = () => mutate(() => release(Number(b.dataset.release))));
-  grid.querySelectorAll('[data-del]').forEach((b) => b.onclick = () => mutate(() => removeTable(Number(b.dataset.del))));
+  const rows = [...db.tables].sort((a, b) => a.number - b.number);
+  const sel = $('tableActionSel');
+  const prev = sel.value;
+  sel.innerHTML = rows.map((t) => `<option value="${t.number}">Table ${t.number} — seats ${t.capacity} — ${t.status}</option>`).join('')
+    || '<option value="">No tables</option>';
+  if ([...sel.options].some((o) => o.value === prev)) sel.value = prev;
+  updateTableStatusLine();
+  $('tablesTable').innerHTML = '<thead><tr><th>Table</th><th>Seats</th><th>Status</th></tr></thead><tbody>'
+    + rows.map((t) => `<tr><td>${t.number}</td><td>${t.capacity}</td><td>${t.status}</td></tr>`).join('')
+    + '</tbody>';
 }
 function renderResTables() {
   const sel = $('resTable');
@@ -201,7 +206,7 @@ function renderReservations(dateStr) {
     .sort((a, b) => a.dateTime.localeCompare(b.dateTime));
   list.innerHTML = rows.map((r) => `<li><b>${esc(r.guestName)}</b> &middot; table ${r.tableNumber} &middot; party ${r.partySize}<br/>
     <span class="meta">${esc(r.dateTime.replace('T', ' ').slice(0, 16))} &middot; ${esc(r.phone)} &middot; ${esc(r.id.slice(0, 8))}</span>
-    <div><button class="btn btn-sm btn-ghost" data-cancel="${r.id}">Cancel</button></div></li>`).join('')
+    <div><button class="btn btn-plain btn-sm" data-cancel="${r.id}">Cancel</button></div></li>`).join('')
     || '<li class="hint">No reservations for this date.</li>';
   list.querySelectorAll('[data-cancel]').forEach((b) => b.onclick = () => mutate(() => cancelReservation(b.dataset.cancel)));
 }
@@ -226,7 +231,7 @@ function renderOrder() {
   if (!o || !o.lines.length) { ul.innerHTML = '<li class="hint">No lines yet.</li>'; $('orderTotal').textContent = ''; return; }
   ul.innerHTML = o.lines.map((l) => `<li><b>${esc(l.name)}</b> <span class="meta">[${esc(l.category)}] $${fmt(l.price)}${l.note ? ` · “${esc(l.note)}”` : ''}</span><br/>
     qty <input type="number" min="1" value="${l.qty}" data-qty="${l.id}" style="width:64px" />
-    <button class="btn btn-sm btn-ghost" data-rm="${l.id}">Remove</button></li>`).join('');
+    <button class="btn btn-plain btn-sm" data-rm="${l.id}">Remove</button></li>`).join('');
   const b = generateBill(o);
   $('orderTotal').textContent = `Subtotal $${fmt(b.subtotal)} · Discount -$${fmt(b.discount)} · Total $${fmt(b.grand)} (${o.status})`;
   ul.querySelectorAll('[data-rm]').forEach((btn) => btn.onclick = () => mutate(() => {
@@ -266,19 +271,54 @@ function renderSales(dateStr) {
   const top3 = Object.entries(top).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, v]) => `  ${k} x${v}`).join('\n');
   $('salesOut').textContent = `Paid orders: ${paid.length}\nRevenue: $${fmt(grand)}\n${Object.entries(perCat).map(([k, v]) => `  ${k}: $${fmt(v)}`).join('\n')}\nTop items:\n${top3}`;
 }
+function fillCategoryFilter(selId, preserve) {
+  const sel = $(selId);
+  const prev = preserve ? sel.value : 'all';
+  sel.innerHTML = '<option value="all">All</option>' + db.categories.map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join('');
+  if ([...sel.options].some((o) => o.value === prev)) sel.value = prev;
+}
+function itemRow(i, removable) {
+  return `<div class="menu-item"><span>${esc(i.name)} — $${fmt(i.price)}</span>`
+    + (removable ? `<button class="btn btn-plain btn-sm" data-delitem="${i.id}">Remove</button>` : '')
+    + '</div>';
+}
+function menuGroups(filter, removable) {
+  return db.categories
+    .filter((c) => filter === 'all' || c.id === filter)
+    .map((c) => {
+      const items = db.items.filter((i) => i.categoryId === c.id);
+      return `<div class="menu-cat"><h4>${esc(c.name)}</h4>`
+        + (items.map((i) => itemRow(i, removable)).join('') || '<p class="hint">No items.</p>') + '</div>';
+    }).join('') || '<p class="hint">No menu yet.</p>';
+}
 function renderMenu() {
-  $('menuList').innerHTML = db.categories.map((c) => {
-    const items = db.items.filter((i) => i.categoryId === c.id);
-    return `<div class="menu-cat"><h4>${esc(c.name)}</h4>` + (items.map((i) =>
-      `<div class="menu-item"><span>${esc(i.name)} — $${fmt(i.price)}</span><button class="btn btn-sm btn-ghost" data-delitem="${i.id}">Remove</button></div>`).join('') || '<p class="hint">No items.</p>') + '</div>';
-  }).join('');
+  fillCategoryFilter('menuFilter', true);
+  $('menuList').innerHTML = menuGroups($('menuFilter').value || 'all', true);
   $('menuList').querySelectorAll('[data-delitem]').forEach((b) => b.onclick = () => mutate(() => {
     db.items = db.items.filter((i) => i.id !== b.dataset.delitem);
   }));
   $('newItemCat').innerHTML = db.categories.map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join('');
 }
+function renderCustMenu() {
+  fillCategoryFilter('custMenuFilter', true);
+  $('custMenuList').innerHTML = menuGroups($('custMenuFilter').value || 'all', false);
+}
+function renderMyBookings(phone) {
+  const list = $('myBookings');
+  const rows = db.reservations
+    .filter((r) => r.phone === phone)
+    .sort((a, b) => a.dateTime.localeCompare(b.dateTime));
+  list.innerHTML = rows.map((r) => `<li>Party of ${r.partySize} on ${esc(r.dateTime.replace('T', ' ').slice(0, 16))}<br/>`
+    + `<span class="meta">Booked as ${esc(r.guestName)}</span> `
+    + `<button class="btn btn-plain btn-sm" data-cancelmine="${r.id}">Cancel</button></li>`).join('')
+    || '<li class="hint">No bookings under that phone number.</li>';
+  list.querySelectorAll('[data-cancelmine]').forEach((b) => b.onclick = () => mutate(() => {
+    cancelReservation(b.dataset.cancelmine);
+    renderMyBookings(phone);
+  }));
+}
 function renderAll() {
-  renderTables(); renderResTables(); renderOrderSelects(); renderOrder(); renderMenu();
+  renderTables(); renderResTables(); renderOrderSelects(); renderOrder(); renderMenu(); renderCustMenu();
   renderReservations($('resDate').value);
 }
 
@@ -288,19 +328,40 @@ function mutate(fn) {
 }
 
 /* ---------- wiring ---------- */
-function switchTab(name) {
-  document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t.dataset.tab === name));
-  for (const s of ['tables', 'reservations', 'orders', 'billing', 'menu']) $('tab-' + s).hidden = s !== name;
+const STAFF_SECTIONS = ['tables', 'reservations', 'orders', 'billing', 'menu'];
+function setSection(name) {
+  if (!STAFF_SECTIONS.includes(name)) name = 'tables';
+  $('sectionSel').value = name;
+  for (const s of STAFF_SECTIONS) $('tab-' + s).hidden = s !== name;
+}
+function setRole(role) {
+  const customer = role !== 'staff';
+  $('roleSel').value = customer ? 'customer' : 'staff';
+  $('staffNav').hidden = customer;
+  $('tab-book').hidden = !customer;
+  if (customer) {
+    for (const s of STAFF_SECTIONS) $('tab-' + s).hidden = true;
+  } else {
+    setSection($('sectionSel').value);
+  }
+  showError(null);
 }
 document.addEventListener('DOMContentLoaded', () => {
   load();
-  document.querySelectorAll('.tab').forEach((t) => t.onclick = () => switchTab(t.dataset.tab));
+  $('roleSel').onchange = () => setRole($('roleSel').value);
+  $('sectionSel').onchange = () => { setSection($('sectionSel').value); showError(null); };
   const pad = (n) => String(n).padStart(2, '0');
   const now = new Date();
   const today = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
   $('resDate').value = today; $('salesDate').value = today;
   $('resWhen').value = `${today}T19:00`;
+  $('custWhen').value = `${today}T19:00`;
 
+  // Staff: tables (single selected table, actions apply to it).
+  $('tableActionSel').onchange = updateTableStatusLine;
+  $('seatBtn').onclick = () => mutate(() => seat(selectedTableNo('tableActionSel')));
+  $('releaseBtn').onclick = () => mutate(() => release(selectedTableNo('tableActionSel')));
+  $('removeTableBtn').onclick = () => mutate(() => removeTable(selectedTableNo('tableActionSel')));
   $('addTableBtn').onclick = () => mutate(() => addTable(Number($('newTableNo').value), Number($('newTableCap').value)));
   $('checkBtn').onclick = () => {
     try {
@@ -316,7 +377,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const r = reserve($('resName').value, $('resPhone').value, Number($('resParty').value), new Date($('resWhen').value).getTime(), $('resTable').value ? Number($('resTable').value) : null);
     $('availList').textContent = `Reserved table ${r.tableNumber} for ${r.guestName}.`;
   });
-  $('resListBtn').onclick = () => renderReservations($('resDate').value);
+  $('resDate').onchange = () => renderReservations($('resDate').value);
 
   $('openOrderBtn').onclick = () => mutate(() => {
     const o = openOrder(Number($('orderTable').value));
@@ -348,7 +409,8 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!o || !o.lines.length) throw new Error('Nothing to pay for.');
     markPaid(o); release(tableNo); currentOrderId = null;
   });
-  $('salesBtn').onclick = () => renderSales($('salesDate').value);
+  $('salesDate').onchange = () => renderSales($('salesDate').value);
+  renderSales($('salesDate').value);
 
   $('addCatBtn').onclick = () => mutate(() => {
     const name = $('newCat').value.trim();
@@ -366,10 +428,40 @@ document.addEventListener('DOMContentLoaded', () => {
     $('newItemName').value = '';
   });
 
+  $('menuFilter').onchange = renderMenu;
+  $('custMenuFilter').onchange = renderCustMenu;
+
+  // Customer self-service booking (auto best-fit, no table numbers shown).
+  $('custCheck').onclick = () => {
+    try {
+      const dateMs = new Date($('custWhen').value).getTime();
+      const party = Number($('custParty').value);
+      if (!Number.isFinite(dateMs)) throw new Error('Pick a valid date and time.');
+      if (!Number.isInteger(party) || party <= 0) throw new Error('Party size must be positive.');
+      const avail = availableTables(dateMs, party);
+      $('custAvail').textContent = avail.length
+        ? 'Good news — we can seat a party of ' + party + ' at that time. Confirm to book.'
+        : 'Sorry, nothing free for that time and party size. Try another time.';
+      showError(null);
+    } catch (e) { showError(e.message); }
+  };
+  $('custBook').onclick = () => mutate(() => {
+    const r = reserve($('custName').value, $('custPhone').value, Number($('custParty').value), new Date($('custWhen').value).getTime(), null);
+    $('custAvail').textContent = `Booked for ${r.guestName}, party of ${r.partySize}, ${r.dateTime.replace('T', ' ').slice(0, 16)}.`;
+    renderMyBookings(r.phone);
+  });
+  $('lookupBtn').onclick = () => {
+    const phone = $('lookupPhone').value.trim();
+    if (!phone) { showError('Enter the phone number used for the booking.'); return; }
+    showError(null);
+    renderMyBookings(phone);
+  };
+
   $('resetBtn').onclick = () => {
     if (!confirm('Reset demo data to seed values?')) return;
     db = seedData(); currentOrderId = null; save(); showError(null); renderAll();
   };
 
+  setRole('customer');
   renderAll();
 });

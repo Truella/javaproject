@@ -3,163 +3,221 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Restaurant — Reservations &amp; Orders</title>
+  <title>Restaurant — Bookings and Orders</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
   <header class="topbar">
     <div>
       <h1>Restaurant</h1>
-      <p class="subtitle">Tables &middot; Reservations &middot; Orders &middot; Billing — static demo (no server)</p>
+      <p class="subtitle">Table bookings, orders and billing. Prices include 20% off drinks, 10% tax and a $2.00 service charge.</p>
     </div>
     <div class="top-actions">
-      <span id="rulesBadge" class="badge" title="Billing rules ported from App.java">20% off Drinks &middot; 10% tax &middot; $2.00 service</span>
-      <button id="resetBtn" class="btn btn-ghost" title="Restore seed data">Reset demo data</button>
+      <label class="inline">View
+        <select id="roleSel">
+          <option value="customer">Book a table</option>
+          <option value="staff">Staff</option>
+        </select>
+      </label>
+      <button id="resetBtn" class="btn btn-plain" title="Restore seed data">Reset demo data</button>
     </div>
   </header>
 
-  <nav class="tabs" role="tablist" aria-label="Sections">
-    <button class="tab active" data-tab="tables" role="tab">Tables</button>
-    <button class="tab" data-tab="reservations" role="tab">Reservations</button>
-    <button class="tab" data-tab="orders" role="tab">Orders</button>
-    <button class="tab" data-tab="billing" role="tab">Billing</button>
-    <button class="tab" data-tab="menu" role="tab">Menu</button>
+  <nav id="staffNav" class="staffnav" hidden>
+    <label>Section
+      <select id="sectionSel">
+        <option value="tables">Tables</option>
+        <option value="reservations">Reservations</option>
+        <option value="orders">Orders</option>
+        <option value="billing">Billing</option>
+        <option value="menu">Menu</option>
+      </select>
+    </label>
   </nav>
 
   <main>
     <div id="error" class="error" hidden></div>
 
-    <!-- TABLES -->
-    <section id="tab-tables" class="panel">
-      <div class="row wrap">
-        <h2>Floor view</h2>
-        <span class="legend"><i class="dot available"></i>AVAILABLE <i class="dot reserved"></i>RESERVED <i class="dot occupied"></i>OCCUPIED</span>
+    <!-- CUSTOMER -->
+    <section id="tab-book" class="panel">
+      <h2>Book a table</h2>
+      <div class="grid2">
+        <div class="card">
+          <label>Name <input id="custName" autocomplete="name" /></label>
+          <label>Phone <input id="custPhone" autocomplete="tel" /></label>
+          <label>Party size <input id="custParty" type="number" min="1" value="2" /></label>
+          <label>Date and time <input id="custWhen" type="datetime-local" /></label>
+          <div class="row">
+            <button id="custCheck" class="btn btn-plain">Check availability</button>
+            <button id="custBook" class="btn">Confirm booking</button>
+          </div>
+          <p id="custAvail" class="hint"></p>
+        </div>
+        <div class="card">
+          <h3>Your bookings</h3>
+          <label>Phone number on the booking <input id="lookupPhone" /></label>
+          <div class="row">
+            <button id="lookupBtn" class="btn btn-plain">Find my bookings</button>
+          </div>
+          <ul id="myBookings" class="list"></ul>
+        </div>
       </div>
-      <div id="floorGrid" class="floor"></div>
       <div class="card">
-        <h3>Add / remove tables</h3>
+        <div class="row wrap spread">
+          <h3>Menu</h3>
+          <label class="inline">Category
+            <select id="custMenuFilter"><option value="all">All</option></select>
+          </label>
+        </div>
+        <div id="custMenuList"></div>
+      </div>
+    </section>
+
+    <!-- STAFF: TABLES -->
+    <section id="tab-tables" class="panel" hidden>
+      <h2>Tables</h2>
+      <div class="card">
+        <div class="row wrap">
+          <label>Table <select id="tableActionSel"></select></label>
+          <span id="tableStatusLine" class="hint"></span>
+        </div>
+        <div class="row wrap">
+          <button id="seatBtn" class="btn">Seat party</button>
+          <button id="releaseBtn" class="btn btn-plain">Release</button>
+          <button id="removeTableBtn" class="btn btn-plain">Remove table</button>
+        </div>
+      </div>
+      <div class="card">
+        <h3>All tables</h3>
+        <table class="data" id="tablesTable"></table>
+      </div>
+      <details class="card">
+        <summary>Add a table</summary>
         <div class="row wrap">
           <label>Number <input id="newTableNo" type="number" min="1" value="11" /></label>
           <label>Capacity <input id="newTableCap" type="number" min="1" value="2" /></label>
           <button id="addTableBtn" class="btn">Add table</button>
         </div>
-        <p class="hint">Tables can only be removed while AVAILABLE with no reservations (same rule as the Java service).</p>
-      </div>
+      </details>
     </section>
 
-    <!-- RESERVATIONS -->
+    <!-- STAFF: RESERVATIONS -->
     <section id="tab-reservations" class="panel" hidden>
       <h2>Reservations</h2>
-      <div class="grid2">
-        <div class="card">
-          <h3>Book a table</h3>
-          <label>Guest name <input id="resName" placeholder="Dana" /></label>
-          <label>Phone <input id="resPhone" placeholder="555-0104" /></label>
-          <label>Party size <input id="resParty" type="number" min="1" value="2" /></label>
-          <label>Date &amp; time <input id="resWhen" type="datetime-local" /></label>
-          <label>Table (optional — blank = best fit)
-            <select id="resTable"><option value="">Auto (best fit)</option></select>
-          </label>
-          <div class="row">
-            <button id="checkBtn" class="btn btn-ghost">Check availability</button>
-            <button id="bookBtn" class="btn">Reserve</button>
+      <div class="card">
+        <h3>New reservation</h3>
+        <div class="grid2">
+          <div>
+            <label>Guest name <input id="resName" /></label>
+            <label>Phone <input id="resPhone" /></label>
+            <label>Party size <input id="resParty" type="number" min="1" value="2" /></label>
           </div>
-          <div id="availList" class="hint"></div>
-        </div>
-        <div class="card">
-          <h3>List by date</h3>
-          <div class="row">
-            <label>Date <input id="resDate" type="date" /></label>
-            <button id="resListBtn" class="btn btn-ghost">Show</button>
+          <div>
+            <label>Date and time <input id="resWhen" type="datetime-local" /></label>
+            <label>Table (blank assigns best fit)
+              <select id="resTable"><option value="">Auto (best fit)</option></select>
+            </label>
           </div>
-          <ul id="resList" class="list"></ul>
         </div>
+        <div class="row">
+          <button id="checkBtn" class="btn btn-plain">Check availability</button>
+          <button id="bookBtn" class="btn">Reserve</button>
+        </div>
+        <p id="availList" class="hint"></p>
       </div>
-      <p class="hint">90-minute slots. Double bookings on the same table are rejected, exactly like the Java service.</p>
+      <div class="card">
+        <div class="row wrap spread">
+          <h3>Bookings</h3>
+          <label class="inline">Date <input id="resDate" type="date" /></label>
+        </div>
+        <ul id="resList" class="list"></ul>
+      </div>
+      <p class="hint">Bookings hold a table for 90 minutes. Overlapping bookings on the same table are rejected.</p>
     </section>
 
-    <!-- ORDERS -->
+    <!-- STAFF: ORDERS -->
     <section id="tab-orders" class="panel" hidden>
       <h2>Orders</h2>
-      <div class="grid2">
-        <div class="card">
-          <h3>Active order</h3>
-          <div class="row wrap">
-            <label>Table <select id="orderTable"></select></label>
-            <button id="openOrderBtn" class="btn">Open / load order</button>
-          </div>
-          <ul id="orderLines" class="list"></ul>
-          <div id="orderTotal" class="hint"></div>
+      <div class="card">
+        <div class="row wrap">
+          <label>Table <select id="orderTable"></select></label>
+          <button id="openOrderBtn" class="btn btn-plain">Open / load order</button>
         </div>
-        <div class="card">
-          <h3>Add item</h3>
+        <ul id="orderLines" class="list"></ul>
+        <p id="orderTotal" class="hint"></p>
+      </div>
+      <div class="card">
+        <h3>Add item</h3>
+        <div class="row wrap">
           <label>Category <select id="orderCat"></select></label>
           <label>Item <select id="orderItem"></select></label>
-          <div class="row wrap">
-            <label>Qty <input id="orderQty" type="number" min="1" value="1" /></label>
-          </div>
-          <label>Note (optional) <input id="orderNote" placeholder="no onions" /></label>
+          <label>Qty <input id="orderQty" type="number" min="1" value="1" /></label>
+        </div>
+        <label>Note (optional) <input id="orderNote" placeholder="no onions" /></label>
+        <div class="row">
           <button id="addItemBtn" class="btn">Add to order</button>
         </div>
       </div>
     </section>
 
-    <!-- BILLING -->
+    <!-- STAFF: BILLING -->
     <section id="tab-billing" class="panel" hidden>
       <h2>Billing</h2>
-      <div class="grid2">
-        <div class="card">
-          <h3>Bill for table</h3>
-          <div class="row wrap">
-            <label>Table <select id="billTable"></select></label>
-            <button id="billBtn" class="btn">Show bill</button>
-          </div>
-          <pre id="billOut" class="bill">Pick a table with an open order.</pre>
-          <div class="row wrap">
-            <label>Split by N <input id="splitN" type="number" min="1" value="2" /></label>
-            <button id="splitBtn" class="btn btn-ghost">Preview split</button>
-            <button id="payBtn" class="btn btn-danger">Take payment &amp; free table</button>
-          </div>
-          <div id="splitOut" class="hint"></div>
+      <div class="card">
+        <div class="row wrap">
+          <label>Table <select id="billTable"></select></label>
+          <button id="billBtn" class="btn btn-plain">Show bill</button>
         </div>
-        <div class="card">
-          <h3>Daily sales (paid orders)</h3>
-          <div class="row">
-            <label>Date <input id="salesDate" type="date" /></label>
-            <button id="salesBtn" class="btn btn-ghost">Summary</button>
-          </div>
-          <pre id="salesOut" class="bill">No summary yet.</pre>
+        <pre id="billOut" class="bill">Select a table with an open order.</pre>
+        <div class="row wrap">
+          <label>Split between <select id="splitN">
+            <option>1</option><option selected>2</option><option>3</option><option>4</option>
+            <option>5</option><option>6</option><option>7</option><option>8</option>
+          </select></label>
+          <button id="splitBtn" class="btn btn-plain">Split</button>
+          <button id="payBtn" class="btn">Take payment and free table</button>
         </div>
+        <p id="splitOut" class="hint"></p>
+      </div>
+      <div class="card">
+        <div class="row wrap spread">
+          <h3>Daily sales</h3>
+          <label class="inline">Date <input id="salesDate" type="date" /></label>
+        </div>
+        <pre id="salesOut" class="bill">No summary yet.</pre>
       </div>
     </section>
 
-    <!-- MENU -->
+    <!-- STAFF: MENU -->
     <section id="tab-menu" class="panel" hidden>
       <h2>Menu</h2>
-      <div class="grid2">
-        <div class="card">
-          <h3>Categories &amp; items</h3>
-          <div id="menuList"></div>
+      <div class="card">
+        <div class="row wrap spread">
+          <h3>Items</h3>
+          <label class="inline">Category
+            <select id="menuFilter"><option value="all">All</option></select>
+          </label>
         </div>
-        <div class="card">
-          <h3>Add category</h3>
-          <div class="row">
-            <input id="newCat" placeholder="e.g. Specials" />
-            <button id="addCatBtn" class="btn">Add</button>
-          </div>
-          <h3>Add item</h3>
-          <label>Category <select id="newItemCat"></select></label>
-          <label>Name <input id="newItemName" placeholder="Margherita Pizza" /></label>
-          <label>Price <input id="newItemPrice" type="number" min="0.01" step="0.01" value="9.50" /></label>
-          <button id="addItemMenuBtn" class="btn">Add item</button>
-          <p class="hint">Names must be unique, prices non-negative — same validation as the Java MenuService.</p>
-        </div>
+        <div id="menuList"></div>
       </div>
+      <details class="card">
+        <summary>Add category or item</summary>
+        <div class="row wrap">
+          <label>New category <input id="newCat" placeholder="Specials" /></label>
+          <button id="addCatBtn" class="btn btn-plain">Add category</button>
+        </div>
+        <div class="row wrap">
+          <label>Category <select id="newItemCat"></select></label>
+          <label>Name <input id="newItemName" placeholder="Margherita pizza" /></label>
+          <label>Price <input id="newItemPrice" type="number" min="0.01" step="0.01" value="9.50" /></label>
+          <button id="addItemMenuBtn" class="btn btn-plain">Add item</button>
+        </div>
+      </details>
     </section>
   </main>
 
   <footer>
-    <p>Static port of the Java service layer for GH Pages / Vercel hosting. Data lives in your browser (<code>localStorage</code>). Billing math mirrors <code>DefaultBillingService</code>.</p>
+    <p>Demo build. Bookings and orders are stored in this browser only.</p>
   </footer>
 
   <script src="app.js"></script>

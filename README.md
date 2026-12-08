@@ -133,4 +133,7 @@ items, grouped view).
 Zero-build static port in `web/` (`index.html` + `styles.css` + `app.js`).
 Same rules as the Java services (20% off Drinks, 10% tax, $2.00 service,
 90-minute reservation slots); persistence via `localStorage` instead of
-`data/*.json`. See `web/README.md` for preview + deploy steps.
+`data/*.json`. Opens on a customer self-service booking view (book by
+party/time, manage bookings by phone) with a Staff dropdown for the full
+desk (tables, reservations, orders, billing, menu). See `web/README.md`
+for preview + deploy steps.
