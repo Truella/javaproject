@@ -1,6 +1,6 @@
 # Restaurant Table Reservation & Ordering System
 
-Java 17+ / Maven / JUnit 5. CLI first, desktop UI stretch. See `docs/scope.md` and `docs/build-plan.md`.
+Java 17+ / Maven / JUnit 5. CLI first, desktop UI stretch. See `doc/scope.md` and `doc/build-plan.md`.
 
 ## ID strategy (Phase 0 agreement)
 
@@ -14,7 +14,7 @@ Java 17+ / Maven / JUnit 5. CLI first, desktop UI stretch. See `docs/scope.md` a
 
 - Branches: `feature/<stream>-<task>`, e.g. `feature/a-billing-service`, `feature/b-file-repos`.
 - No direct pushes to `main`. Small PRs, one reviewer, review within 24h.
-- Service interfaces change only by team agreement (see `docs/build-plan.md` Phase 0 contract).
+- Service interfaces change only by team agreement (see `doc/build-plan.md` Phase 0 contract).
 - Style: Google Java Style (or team-agreed equivalent). 2-space? No — Google default: 2-space indent, 100-col limit.
 
 ## Setup
@@ -130,10 +130,13 @@ items, grouped view).
 
 ## Web UI — static (host on GH Pages / Vercel)
 
-Zero-build static port in `web/` (`index.html` + `styles.css` + `app.js`).
+Zero-build static port in `docs/` (`index.html` + `styles.css` + `app.js`),
+served by GitHub Pages branch mode (`main` + `/docs`).
 Same rules as the Java services (20% off Drinks, 10% tax, $2.00 service,
 90-minute reservation slots); persistence via `localStorage` instead of
 `data/*.json`. Opens on a customer self-service booking view (book by
 party/time, manage bookings by phone) with a Staff dropdown for the full
-desk (tables, reservations, orders, billing, menu). See `web/README.md`
+desk (tables, reservations, orders, billing, menu). Customer bookings enter
+pending for staff confirm/decline; statuses (pending → seated → completed)
+are separate from table statuses. See `docs/README.md`
 for preview + deploy steps.

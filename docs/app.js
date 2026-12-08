@@ -28,10 +28,18 @@ function save() { localStorage.setItem(STORE_KEY, JSON.stringify(db)); }
 function load() {
   try {
     const raw = localStorage.getItem(STORE_KEY);
-    if (raw) { db = JSON.parse(raw); return; }
+    if (raw) { db = JSON.parse(raw); migrateStore(); save(); return; }
   } catch { /* corrupt -> reseed below */ }
   db = seedData();
   save();
+}
+// Bookings made before statuses existed were accepted bookings.
+function migrateStore() {
+  db.reservations = db.reservations || [];
+  for (const r of db.reservations) {
+    if (!r.status) r.status = 'CONFIRMED';
+  }
+  db.orders = db.orders || [];
 }
 function seedData() {
   const categories = ['Starters', 'Mains', 'Drinks', 'Desserts'].map((name) => ({ id: uid(), name }));
@@ -82,17 +90,36 @@ function splitBill(grand, people) {
 }
 
 /* ---------- reservations (90-min slots, mirrors Java) ---------- */
+// Reservation status is separate from table status: a booking does not occupy
+// a table until the party is seated. Staff approval: bookings made by customers
+// enter PENDING; staff confirms or declines them. Desk bookings made by staff
+// enter CONFIRMED directly.
+const RES_STATUSES = ['PENDING', 'CONFIRMED', 'ARRIVED', 'SEATED', 'COMPLETED', 'CANCELLED', 'NO_SHOW'];
+const isActiveRes = (r) => r.status === 'PENDING' || r.status === 'CONFIRMED' || r.status === 'ARRIVED' || r.status === 'SEATED';
+const refOf = (r) => r.id.slice(0, 8).toUpperCase();
 const overlaps = (aMs, bMs) => {
   const slot = SLOT_MINUTES * 60 * 1000;
   return aMs < bMs + slot && bMs < aMs + slot;
 };
+function requireRes(id) {
+  const r = db.reservations.find((x) => x.id === id);
+  if (!r) throw new Error('Reservation does not exist.');
+  return r;
+}
+function activeForTable(no, skipId) {
+  return db.reservations.filter((r) => r.tableNumber === no && isActiveRes(r) && r.id !== skipId);
+}
+function freeTableIfIdle(no) {
+  const t = tableByNo(no);
+  if (t && t.status === 'RESERVED' && !activeForTable(no).length) t.status = 'AVAILABLE';
+}
 function availableTables(dateMs, party) {
   return db.tables
     .filter((t) => t.status !== 'OCCUPIED' && t.capacity >= party)
-    .filter((t) => !db.reservations.some((r) => r.tableNumber === t.number && overlaps(new Date(r.dateTime).getTime(), dateMs)))
+    .filter((t) => !activeForTable(t.number).some((r) => overlaps(new Date(r.dateTime).getTime(), dateMs)))
     .sort((a, b) => a.capacity - b.capacity || a.number - b.number);
 }
-function reserve(guestName, phone, partySize, dateMs, tableNo) {
+function reserve(guestName, phone, partySize, dateMs, tableNo, confirmed) {
   guestName = guestName.trim(); phone = phone.trim();
   if (!guestName) throw new Error('Guest name must not be blank.');
   if (!phone) throw new Error('Phone must not be blank.');
@@ -102,20 +129,52 @@ function reserve(guestName, phone, partySize, dateMs, tableNo) {
   if (!table) throw new Error(tableNo ? `Table ${tableNo} does not exist.` : 'No table fits that party size and time.');
   if (table.capacity < partySize) throw new Error(`Table ${table.number} cannot fit party of ${partySize}.`);
   if (table.status === 'OCCUPIED') throw new Error(`Table ${table.number} is occupied.`);
-  if (db.reservations.some((r) => r.tableNumber === table.number && overlaps(new Date(r.dateTime).getTime(), dateMs))) {
+  if (activeForTable(table.number).some((r) => overlaps(new Date(r.dateTime).getTime(), dateMs))) {
     throw new Error(`Table ${table.number} is already reserved during that time slot.`);
   }
-  const res = { id: uid(), guestName, phone, partySize, dateTime: new Date(dateMs).toISOString(), tableNumber: table.number };
+  const res = { id: uid(), guestName, phone, partySize, dateTime: new Date(dateMs).toISOString(), tableNumber: table.number, status: confirmed ? 'CONFIRMED' : 'PENDING' };
   db.reservations.push(res);
   if (table.status === 'AVAILABLE') table.status = 'RESERVED';
   return res;
 }
 function cancelReservation(id) {
-  const i = db.reservations.findIndex((r) => r.id === id);
-  if (i < 0) throw new Error('Reservation does not exist.');
-  const [removed] = db.reservations.splice(i, 1);
-  const t = tableByNo(removed.tableNumber);
-  if (t && t.status === 'RESERVED' && !db.reservations.some((r) => r.tableNumber === t.number)) t.status = 'AVAILABLE';
+  const r = requireRes(id);
+  if (r.status === 'SEATED' || r.status === 'COMPLETED') throw new Error('That visit has already started; close it through billing.');
+  if (r.status === 'CANCELLED' || r.status === 'NO_SHOW') throw new Error('That booking is already closed.');
+  r.status = 'CANCELLED';
+  freeTableIfIdle(r.tableNumber);
+}
+function confirmReservation(id) {
+  const r = requireRes(id);
+  if (r.status !== 'PENDING') throw new Error('Only pending bookings can be confirmed.');
+  r.status = 'CONFIRMED';
+}
+function markArrived(id) {
+  const r = requireRes(id);
+  if (r.status !== 'CONFIRMED') throw new Error('Only confirmed bookings can be marked arrived.');
+  r.status = 'ARRIVED';
+}
+function markNoShow(id) {
+  const r = requireRes(id);
+  if (r.status !== 'CONFIRMED' && r.status !== 'ARRIVED') throw new Error('Only upcoming bookings can be marked no-show.');
+  r.status = 'NO_SHOW';
+  freeTableIfIdle(r.tableNumber);
+}
+// Seats the booking's party: table becomes OCCUPIED, booking becomes SEATED,
+// and a table order is opened so staff can enter the selections.
+function seatReservation(id) {
+  const r = requireRes(id);
+  if (r.status !== 'CONFIRMED' && r.status !== 'ARRIVED') throw new Error('Only upcoming bookings can be seated.');
+  const t = tableByNo(r.tableNumber);
+  if (!t) throw new Error(`Table ${r.tableNumber} does not exist.`);
+  if (t.status !== 'OCCUPIED') t.status = 'OCCUPIED';
+  r.status = 'SEATED';
+  return openOrder(t.number);
+}
+function completeVisit(tableNo) {
+  for (const r of db.reservations) {
+    if (r.tableNumber === tableNo && r.status === 'SEATED') r.status = 'COMPLETED';
+  }
 }
 
 /* ---------- tables (mirrors DefaultTableService) ---------- */
@@ -130,7 +189,7 @@ function release(tableNo) {
   if (!t) throw new Error(`Table ${tableNo} does not exist.`);
   if (t.status !== 'OCCUPIED') throw new Error(`Table ${tableNo} is not occupied.`);
   t.status = 'AVAILABLE';
-  if (db.reservations.some((r) => r.tableNumber === tableNo && new Date(r.dateTime).getTime() > Date.now())) t.status = 'RESERVED';
+  if (db.reservations.some((r) => isActiveRes(r) && r.tableNumber === tableNo && new Date(r.dateTime).getTime() > Date.now())) t.status = 'RESERVED';
 }
 function addTable(no, cap) {
   if (!Number.isInteger(no) || no <= 0 || !Number.isInteger(cap) || cap <= 0) throw new Error('Table number and capacity must be positive.');
@@ -140,7 +199,7 @@ function addTable(no, cap) {
 function removeTable(no) {
   const t = tableByNo(no);
   if (!t) throw new Error(`Table ${no} does not exist.`);
-  if (t.status !== 'AVAILABLE' || db.reservations.some((r) => r.tableNumber === no)) {
+  if (t.status !== 'AVAILABLE' || db.reservations.some((r) => isActiveRes(r) && r.tableNumber === no)) {
     throw new Error(`Cannot remove table ${no} while it is in use or reserved.`);
   }
   db.tables = db.tables.filter((x) => x.number !== no);
@@ -171,6 +230,7 @@ function markPaid(order) { order.status = 'PAID'; }
 /* ---------- rendering ---------- */
 const $ = (id) => document.getElementById(id);
 let currentOrderId = null;
+let staffTableNo = null; // shared staff context: orders + billing follow this table
 const currentOrder = () => db.orders.find((o) => o.id === currentOrderId) || null;
 
 function selectedTableNo(id) {
@@ -199,22 +259,51 @@ function renderResTables() {
   sel.innerHTML = '<option value="">Auto (best fit)</option>' + [...db.tables].sort((a, b) => a.number - b.number)
     .map((t) => `<option value="${t.number}">Table ${t.number} (seats ${t.capacity}, ${t.status})</option>`).join('');
 }
+function statusTag(s) {
+  return `<span class="tag">${s.replace('_', ' ')}</span>`;
+}
 function renderReservations(dateStr) {
+  const q = ($('resSearch').value || '').trim().toLowerCase();
   const list = $('resList');
   const rows = db.reservations
     .filter((r) => !dateStr || r.dateTime.slice(0, 10) === dateStr)
+    .filter((r) => !q || r.guestName.toLowerCase().includes(q) || refOf(r).toLowerCase().includes(q) || r.phone.includes(q))
     .sort((a, b) => a.dateTime.localeCompare(b.dateTime));
-  list.innerHTML = rows.map((r) => `<li><b>${esc(r.guestName)}</b> &middot; table ${r.tableNumber} &middot; party ${r.partySize}<br/>
-    <span class="meta">${esc(r.dateTime.replace('T', ' ').slice(0, 16))} &middot; ${esc(r.phone)} &middot; ${esc(r.id.slice(0, 8))}</span>
-    <div><button class="btn btn-plain btn-sm" data-cancel="${r.id}">Cancel</button></div></li>`).join('')
-    || '<li class="hint">No reservations for this date.</li>';
-  list.querySelectorAll('[data-cancel]').forEach((b) => b.onclick = () => mutate(() => cancelReservation(b.dataset.cancel)));
+  list.innerHTML = rows.map((r) => {
+    const btns = [];
+    if (r.status === 'PENDING') {
+      btns.push(`<button class="btn btn-sm" data-confirm="${r.id}">Confirm</button>`);
+      btns.push(`<button class="btn btn-plain btn-sm" data-cancel="${r.id}">Decline</button>`);
+    }
+    if (r.status === 'CONFIRMED') btns.push(`<button class="btn btn-plain btn-sm" data-arrived="${r.id}">Mark arrived</button>`);
+    if (r.status === 'CONFIRMED' || r.status === 'ARRIVED') {
+      btns.push(`<button class="btn btn-sm" data-seatres="${r.id}">Seat</button>`);
+      btns.push(`<button class="btn btn-plain btn-sm" data-noshow="${r.id}">No-show</button>`);
+      btns.push(`<button class="btn btn-plain btn-sm" data-cancel="${r.id}">Cancel</button>`);
+    }
+    return `<li><b>${esc(r.guestName)}</b> ${statusTag(r.status)} <span class="ref">${refOf(r)}</span><br/>`
+      + `party of ${r.partySize} · table ${r.tableNumber} · ${esc(r.dateTime.replace('T', ' ').slice(0, 16))}<br/>`
+      + `<span class="meta">${esc(r.phone)}</span>`
+      + (btns.length ? `<div class="row">${btns.join('')}</div>` : '')
+      + `</li>`;
+  }).join('') || '<li class="hint">No bookings match.</li>';
+  const bind = (attr, fn) => list.querySelectorAll(`[${attr}]`).forEach((b) => b.onclick = () => mutate(() => fn(b.getAttribute(attr))));
+  bind('data-cancel', cancelReservation);
+  bind('data-confirm', confirmReservation);
+  bind('data-arrived', markArrived);
+  bind('data-noshow', markNoShow);
+  bind('data-seatres', (id) => {
+    const no = requireRes(id).tableNumber;
+    if (mutate(() => seatReservation(id))) { setStaffTable(no); setSection('orders'); }
+  });
 }
 function renderOrderSelects() {
   const tables = [...db.tables].sort((a, b) => a.number - b.number);
   for (const id of ['orderTable', 'billTable']) {
     const sel = $(id);
+    const prev = staffTableNo != null ? String(staffTableNo) : sel.value;
     sel.innerHTML = tables.map((t) => `<option value="${t.number}">Table ${t.number} (${t.status})</option>`).join('');
+    if ([...sel.options].some((o) => o.value === prev)) sel.value = prev;
   }
   $('orderCat').innerHTML = db.categories.map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join('');
   renderOrderItems();
@@ -308,10 +397,13 @@ function renderMyBookings(phone) {
   const rows = db.reservations
     .filter((r) => r.phone === phone)
     .sort((a, b) => a.dateTime.localeCompare(b.dateTime));
-  list.innerHTML = rows.map((r) => `<li>Party of ${r.partySize} on ${esc(r.dateTime.replace('T', ' ').slice(0, 16))}<br/>`
-    + `<span class="meta">Booked as ${esc(r.guestName)}</span> `
-    + `<button class="btn btn-plain btn-sm" data-cancelmine="${r.id}">Cancel</button></li>`).join('')
-    || '<li class="hint">No bookings under that phone number.</li>';
+  list.innerHTML = rows.map((r) => {
+    const cancellable = r.status === 'PENDING' || r.status === 'CONFIRMED' || r.status === 'ARRIVED';
+    return `<li><b>Ref ${refOf(r)}</b> ${statusTag(r.status)}<br/>`
+      + `Party of ${r.partySize} on ${esc(r.dateTime.replace('T', ' ').slice(0, 16))}<br/>`
+      + `<span class="meta">Booked as ${esc(r.guestName)}</span>`
+      + (cancellable ? ` <button class="btn btn-plain btn-sm" data-cancelmine="${r.id}">Cancel</button>` : '');
+  }).join('') || '<li class="hint">No bookings under that phone number.</li>';
   list.querySelectorAll('[data-cancelmine]').forEach((b) => b.onclick = () => mutate(() => {
     cancelReservation(b.dataset.cancelmine);
     renderMyBookings(phone);
@@ -323,8 +415,20 @@ function renderAll() {
 }
 
 function mutate(fn) {
-  try { fn(); save(); showError(null); renderAll(); }
-  catch (e) { showError(e.message); }
+  try { fn(); save(); showError(null); renderAll(); return true; }
+  catch (e) { showError(e.message); return false; }
+}
+// One staff table context: orders and billing follow the same table, so staff
+// never reselect it when moving between sections.
+function setStaffTable(no) {
+  staffTableNo = no;
+  for (const id of ['orderTable', 'billTable']) {
+    const sel = $(id);
+    if (no != null && [...sel.options].some((o) => Number(o.value) === no)) sel.value = String(no);
+  }
+  const o = no != null ? activeOrderFor(no) : null;
+  currentOrderId = o ? o.id : null;
+  renderOrder();
 }
 
 /* ---------- wiring ---------- */
@@ -359,7 +463,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Staff: tables (single selected table, actions apply to it).
   $('tableActionSel').onchange = updateTableStatusLine;
-  $('seatBtn').onclick = () => mutate(() => seat(selectedTableNo('tableActionSel')));
+  $('seatBtn').onclick = () => {
+    const no = selectedTableNo('tableActionSel');
+    if (mutate(() => seat(no))) { setStaffTable(no); setSection('orders'); }
+  };
   $('releaseBtn').onclick = () => mutate(() => release(selectedTableNo('tableActionSel')));
   $('removeTableBtn').onclick = () => mutate(() => removeTable(selectedTableNo('tableActionSel')));
   $('addTableBtn').onclick = () => mutate(() => addTable(Number($('newTableNo').value), Number($('newTableCap').value)));
@@ -374,15 +481,24 @@ document.addEventListener('DOMContentLoaded', () => {
     } catch (e) { showError(e.message); }
   };
   $('bookBtn').onclick = () => mutate(() => {
-    const r = reserve($('resName').value, $('resPhone').value, Number($('resParty').value), new Date($('resWhen').value).getTime(), $('resTable').value ? Number($('resTable').value) : null);
-    $('availList').textContent = `Reserved table ${r.tableNumber} for ${r.guestName}.`;
+    const r = reserve($('resName').value, $('resPhone').value, Number($('resParty').value), new Date($('resWhen').value).getTime(), $('resTable').value ? Number($('resTable').value) : null, true);
+    $('availList').textContent = `Booked table ${r.tableNumber} for ${r.guestName} — ref ${refOf(r)} (${r.status}).`;
   });
   $('resDate').onchange = () => renderReservations($('resDate').value);
+  $('resSearch').oninput = () => renderReservations($('resDate').value);
 
   $('openOrderBtn').onclick = () => mutate(() => {
     const o = openOrder(Number($('orderTable').value));
     currentOrderId = o.id;
+    setStaffTable(o.tableNumber);
   });
+  $('orderTable').onchange = () => { setStaffTable(Number($('orderTable').value)); showError(null); };
+  $('billTable').onchange = () => { setStaffTable(Number($('billTable').value)); showError(null); };
+  $('billFromOrderBtn').onclick = () => {
+    setStaffTable(Number($('orderTable').value));
+    setSection('billing');
+    try { renderBill(); showError(null); } catch (e) { showError(e.message); }
+  };
   $('orderCat').onchange = renderOrderItems;
   $('addItemBtn').onclick = () => mutate(() => {
     let o = currentOrder();
@@ -407,7 +523,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const tableNo = Number($('billTable').value);
     const o = activeOrderFor(tableNo);
     if (!o || !o.lines.length) throw new Error('Nothing to pay for.');
-    markPaid(o); release(tableNo); currentOrderId = null;
+    markPaid(o); completeVisit(tableNo); release(tableNo); currentOrderId = null;
   });
   $('salesDate').onchange = () => renderSales($('salesDate').value);
   renderSales($('salesDate').value);
@@ -446,8 +562,11 @@ document.addEventListener('DOMContentLoaded', () => {
     } catch (e) { showError(e.message); }
   };
   $('custBook').onclick = () => mutate(() => {
-    const r = reserve($('custName').value, $('custPhone').value, Number($('custParty').value), new Date($('custWhen').value).getTime(), null);
-    $('custAvail').textContent = `Booked for ${r.guestName}, party of ${r.partySize}, ${r.dateTime.replace('T', ' ').slice(0, 16)}.`;
+    const r = reserve($('custName').value, $('custPhone').value, Number($('custParty').value), new Date($('custWhen').value).getTime(), null, false);
+    $('custConfirm').hidden = false;
+    $('custConfirmRef').textContent = refOf(r);
+    $('custConfirmDetail').textContent = `Party of ${r.partySize} on ${r.dateTime.replace('T', ' ').slice(0, 16)} for ${r.guestName}. The restaurant will confirm it shortly — quote this reference on arrival.`;
+    $('custAvail').textContent = '';
     renderMyBookings(r.phone);
   });
   $('lookupBtn').onclick = () => {

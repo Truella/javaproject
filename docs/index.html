@@ -62,6 +62,11 @@
           <ul id="myBookings" class="list"></ul>
         </div>
       </div>
+      <div class="card" id="custConfirm" hidden>
+        <h3>Booking received</h3>
+        <p>Your reference: <span class="ref" id="custConfirmRef"></span></p>
+        <p class="hint" id="custConfirmDetail"></p>
+      </div>
       <div class="card">
         <div class="row wrap spread">
           <h3>Menu</h3>
@@ -130,9 +135,12 @@
           <h3>Bookings</h3>
           <label class="inline">Date <input id="resDate" type="date" /></label>
         </div>
+        <div class="row">
+          <label>Search <input id="resSearch" placeholder="name, reference or phone" /></label>
+        </div>
         <ul id="resList" class="list"></ul>
       </div>
-      <p class="hint">Bookings hold a table for 90 minutes. Overlapping bookings on the same table are rejected.</p>
+      <p class="hint">Customer bookings arrive as pending — confirm or decline them. Bookings hold a table for 90 minutes; overlapping bookings on the same table are rejected.</p>
     </section>
 
     <!-- STAFF: ORDERS -->
@@ -142,6 +150,7 @@
         <div class="row wrap">
           <label>Table <select id="orderTable"></select></label>
           <button id="openOrderBtn" class="btn btn-plain">Open / load order</button>
+          <button id="billFromOrderBtn" class="btn btn-plain">Show bill</button>
         </div>
         <ul id="orderLines" class="list"></ul>
         <p id="orderTotal" class="hint"></p>
