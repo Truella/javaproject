@@ -127,3 +127,10 @@ check availability, reserve, cancel), **Orders** (open/load order, add items
 by category with live bill panel, remove/change quantity), **Billing** (itemised
 bill, split preview, pay and release), **Menu** (add categories/items, remove
 items, grouped view).
+
+## Web UI — static (host on GH Pages / Vercel)
+
+Zero-build static port in `web/` (`index.html` + `styles.css` + `app.js`).
+Same rules as the Java services (20% off Drinks, 10% tax, $2.00 service,
+90-minute reservation slots); persistence via `localStorage` instead of
+`data/*.json`. See `web/README.md` for preview + deploy steps.
