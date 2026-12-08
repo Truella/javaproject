@@ -256,8 +256,10 @@ function renderTables() {
 }
 function renderResTables() {
   const sel = $('resTable');
+  const prev = sel.value;
   sel.innerHTML = '<option value="">Auto (best fit)</option>' + [...db.tables].sort((a, b) => a.number - b.number)
     .map((t) => `<option value="${t.number}">Table ${t.number} (seats ${t.capacity}, ${t.status})</option>`).join('');
+  if ([...sel.options].some((o) => o.value === prev)) sel.value = prev;
 }
 function statusTag(s) {
   return `<span class="tag">${s.replace('_', ' ')}</span>`;
@@ -305,7 +307,9 @@ function renderOrderSelects() {
     sel.innerHTML = tables.map((t) => `<option value="${t.number}">Table ${t.number} (${t.status})</option>`).join('');
     if ([...sel.options].some((o) => o.value === prev)) sel.value = prev;
   }
+  const ocPrev = $('orderCat').value;
   $('orderCat').innerHTML = db.categories.map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join('');
+  if ([...$('orderCat').options].some((o) => o.value === ocPrev)) $('orderCat').value = ocPrev;
   renderOrderItems();
 }
 function renderOrderItems() {
@@ -386,7 +390,9 @@ function renderMenu() {
   $('menuList').querySelectorAll('[data-delitem]').forEach((b) => b.onclick = () => mutate(() => {
     db.items = db.items.filter((i) => i.id !== b.dataset.delitem);
   }));
+  const nicPrev = $('newItemCat').value;
   $('newItemCat').innerHTML = db.categories.map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join('');
+  if ([...$('newItemCat').options].some((o) => o.value === nicPrev)) $('newItemCat').value = nicPrev;
 }
 function renderCustMenu() {
   fillCategoryFilter('custMenuFilter', true);
