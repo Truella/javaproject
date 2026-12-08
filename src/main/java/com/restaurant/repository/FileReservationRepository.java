@@ -79,15 +79,25 @@ public class FileReservationRepository implements ReservationRepository {
       if (records == null) {
         return;
       }
+      boolean pruned = false;
       for (ReservationRecord record : records) {
-        Reservation reservation = new Reservation(
-            record.id,
-            record.guestName,
-            record.phone,
-            record.partySize,
-            LocalDateTime.parse(record.dateTime),
-            record.tableNumber);
-        reservations.put(reservation.getId(), reservation);
+        try {
+          Reservation reservation = new Reservation(
+              record.id,
+              record.guestName,
+              record.phone,
+              record.partySize,
+              LocalDateTime.parse(record.dateTime),
+              record.tableNumber);
+          reservations.put(reservation.getId(), reservation);
+        } catch (IllegalArgumentException | NullPointerException expiredOrCorrupt) {
+          // Past reservations can no longer be honoured, and corrupt rows cannot
+          // be rehydrated — drop them instead of refusing to start at all.
+          pruned = true;
+        }
+      }
+      if (pruned) {
+        write();
       }
     } catch (IOException | RuntimeException exception) {
       throw new IllegalStateException("Unable to load reservation file " + file, exception);
