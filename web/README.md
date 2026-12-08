@@ -49,18 +49,18 @@ python3 -m http.server 8080
 
 ## Deploy to GitHub Pages
 
-Option A — serve `web/` from `main`:
+Branch mode (`Deploy from a branch`) only offers `/ (root)` or `/docs` in the
+folder dropdown — GitHub does not list custom folders, so `web/` will never
+appear there. This repo deploys `web/` via Actions instead
+(`.github/workflows/deploy-pages.yml`):
 
-1. Push this repo to GitHub.
-2. Settings → Pages → Build and deployment → Deploy from branch → `main` → folder `/web`.
+1. Push this repo to GitHub (the workflow runs on any push to `main` that
+   touches `web/`).
+2. Settings → Pages → Build and deployment → Source: **GitHub Actions**.
 3. Open the published URL (e.g. `https://<user>.github.io/<repo>/`).
 
-Option B — project site from `gh-pages` branch:
-
-```bash
-git subtree push --prefix web origin gh-pages
-# then set Pages source to branch gh-pages, folder /
-```
+Alternative without Actions: copy the contents of `web/` into a `docs/`
+folder (or a `gh-pages` branch root) and use branch mode with that source.
 
 ## Deploy to Vercel
 
