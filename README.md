@@ -140,3 +140,19 @@ desk (tables, reservations, orders, billing, menu). Customer bookings enter
 pending for staff confirm/decline; statuses (pending → seated → completed)
 are separate from table statuses. See `docs/README.md`
 for preview + deploy steps.
+
+## Live API + UI (local presenting, Stream D)
+
+The static demo above duplicates the Java rules in JavaScript. `live/` +
+`src/main/java/com/restaurant/api/` is the real thing: an embedded HTTP
+server over the unchanged service layer, with a thin fetch client.
+
+```bash
+javac -cp "lib/gson-2.11.0.jar" -d out $(find src/main/java -name "*.java")
+java -cp "out:lib/gson-2.11.0.jar" com.restaurant.App --serve 8080
+# open http://localhost:8080  (add --fresh for clean seed data)
+```
+
+Bookings enter pending for staff confirm/decline; statuses are kept by the
+API layer (`data/booking-status.json`) so no service or model changes were
+needed. See `live/README.md` for the endpoint list.

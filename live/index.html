@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Restaurant — Live (Java API)</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body data-api="live">
+  <header class="topbar">
+    <div>
+      <h1>Restaurant</h1>
+    </div>
+    <div class="top-actions">
+      <label class="inline">View
+        <select id="roleSel">
+          <option value="customer">Book a table</option>
+          <option value="staff">Staff</option>
+        </select>
+      </label>
+    </div>
+  </header>
+
+  <nav id="staffNav" class="staffnav" hidden>
+    <label>Section
+      <select id="sectionSel">
+        <option value="tables">Tables</option>
+        <option value="reservations">Reservations</option>
+        <option value="orders">Orders</option>
+        <option value="billing">Billing</option>
+        <option value="menu">Menu</option>
+      </select>
+    </label>
+  </nav>
+
+  <main>
+    <div id="error" class="error" hidden></div>
+
+    <!-- CUSTOMER -->
+    <section id="tab-book" class="panel">
+      <h2>Book a table</h2>
+      <div class="grid2">
+        <div class="card">
+          <label>Name <input id="custName" autocomplete="name" /></label>
+          <label>Phone <input id="custPhone" autocomplete="tel" /></label>
+          <label>Party size <input id="custParty" type="number" min="1" value="2" /></label>
+          <label>Date and time <input id="custWhen" type="datetime-local" /></label>
+          <div class="row">
+            <button id="custCheck" class="btn btn-plain">Check availability</button>
+            <button id="custBook" class="btn">Confirm booking</button>
+          </div>
+          <p id="custAvail" class="hint"></p>
+        </div>
+        <div class="card">
+          <h3>Your bookings</h3>
+          <label>Phone number on the booking <input id="lookupPhone" /></label>
+          <div class="row">
+            <button id="lookupBtn" class="btn btn-plain">Find my bookings</button>
+          </div>
+          <ul id="myBookings" class="list"></ul>
+        </div>
+      </div>
+      <div class="card" id="custConfirm" hidden>
+        <h3>Booking received</h3>
+        <p>Your reference: <span class="ref" id="custConfirmRef"></span></p>
+        <p class="hint" id="custConfirmDetail"></p>
+      </div>
+      <div class="card">
+        <div class="row wrap spread">
+          <h3>Menu</h3>
+          <label class="inline">Category
+            <select id="custMenuFilter"><option value="all">All</option></select>
+          </label>
+        </div>
+        <div id="custMenuList"></div>
+      </div>
+    </section>
+
+    <!-- STAFF: TABLES -->
+    <section id="tab-tables" class="panel" hidden>
+      <h2>Tables</h2>
+      <div class="card">
+        <div class="row wrap">
+          <label>Table <select id="tableActionSel"></select></label>
+          <span id="tableStatusLine" class="hint"></span>
+        </div>
+        <div class="row wrap">
+          <button id="seatBtn" class="btn">Seat party</button>
+          <button id="releaseBtn" class="btn btn-plain">Release</button>
+          <button id="removeTableBtn" class="btn btn-plain">Remove table</button>
+        </div>
+      </div>
+      <div class="card">
+        <h3>All tables</h3>
+        <table class="data" id="tablesTable"></table>
+      </div>
+      <details class="card">
+        <summary>Add a table</summary>
+        <div class="row wrap">
+          <label>Number <input id="newTableNo" type="number" min="1" value="11" /></label>
+          <label>Capacity <input id="newTableCap" type="number" min="1" value="2" /></label>
+          <button id="addTableBtn" class="btn">Add table</button>
+        </div>
+      </details>
+    </section>
+
+    <!-- STAFF: RESERVATIONS -->
+    <section id="tab-reservations" class="panel" hidden>
+      <h2>Reservations</h2>
+      <div class="card">
+        <h3>New reservation</h3>
+        <div class="grid2">
+          <div>
+            <label>Guest name <input id="resName" /></label>
+            <label>Phone <input id="resPhone" /></label>
+            <label>Party size <input id="resParty" type="number" min="1" value="2" /></label>
+          </div>
+          <div>
+            <label>Date and time <input id="resWhen" type="datetime-local" /></label>
+            <label>Table (blank assigns best fit)
+              <select id="resTable"><option value="">Auto (best fit)</option></select>
+            </label>
+          </div>
+        </div>
+        <div class="row">
+          <button id="checkBtn" class="btn btn-plain">Check availability</button>
+          <button id="bookBtn" class="btn">Reserve</button>
+        </div>
+        <p id="availList" class="hint"></p>
+      </div>
+      <div class="card">
+        <div class="row wrap spread">
+          <h3>Bookings</h3>
+          <label class="inline">Date <input id="resDate" type="date" /></label>
+        </div>
+        <div class="row">
+          <label>Search <input id="resSearch" placeholder="name, reference or phone" /></label>
+        </div>
+        <ul id="resList" class="list"></ul>
+      </div>
+      <p class="hint">Customer bookings arrive as pending — confirm or decline them. Bookings hold a table for 90 minutes; overlapping bookings on the same table are rejected.</p>
+    </section>
+
+    <!-- STAFF: ORDERS -->
+    <section id="tab-orders" class="panel" hidden>
+      <h2>Orders</h2>
+      <div class="card">
+        <div class="row wrap">
+          <label>Table <select id="orderTable"></select></label>
+          <button id="openOrderBtn" class="btn btn-plain">Open / load order</button>
+          <button id="billFromOrderBtn" class="btn btn-plain">Show bill</button>
+        </div>
+        <ul id="orderLines" class="list"></ul>
+        <p id="orderTotal" class="hint"></p>
+      </div>
+      <div class="card">
+        <h3>Add item</h3>
+        <div class="row wrap">
+          <label>Category <select id="orderCat"></select></label>
+          <label>Item <select id="orderItem"></select></label>
+          <label>Qty <input id="orderQty" type="number" min="1" value="1" /></label>
+        </div>
+        <label>Note (optional) <input id="orderNote" placeholder="no onions" /></label>
+        <div class="row">
+          <button id="addItemBtn" class="btn">Add to order</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- STAFF: BILLING -->
+    <section id="tab-billing" class="panel" hidden>
+      <h2>Billing</h2>
+      <div class="card">
+        <div class="row wrap">
+          <label>Table <select id="billTable"></select></label>
+          <button id="billBtn" class="btn btn-plain">Show bill</button>
+        </div>
+        <pre id="billOut" class="bill">Select a table with an open order.</pre>
+        <div class="row wrap">
+          <label>Split between <select id="splitN">
+            <option>1</option><option selected>2</option><option>3</option><option>4</option>
+            <option>5</option><option>6</option><option>7</option><option>8</option>
+          </select></label>
+          <button id="splitBtn" class="btn btn-plain">Split</button>
+          <button id="payBtn" class="btn">Take payment and free table</button>
+        </div>
+        <p id="splitOut" class="hint"></p>
+      </div>
+      <div class="card">
+        <div class="row wrap spread">
+          <h3>Daily sales</h3>
+          <label class="inline">Date <input id="salesDate" type="date" /></label>
+        </div>
+        <pre id="salesOut" class="bill">No summary yet.</pre>
+      </div>
+    </section>
+
+    <!-- STAFF: MENU -->
+    <section id="tab-menu" class="panel" hidden>
+      <h2>Menu</h2>
+      <div class="card">
+        <div class="row wrap spread">
+          <h3>Items</h3>
+          <label class="inline">Category
+            <select id="menuFilter"><option value="all">All</option></select>
+          </label>
+        </div>
+        <div id="menuList"></div>
+      </div>
+      <details class="card">
+        <summary>Add category or item</summary>
+        <div class="row wrap">
+          <label>New category <input id="newCat" placeholder="Specials" /></label>
+          <button id="addCatBtn" class="btn btn-plain">Add category</button>
+        </div>
+        <div class="row wrap">
+          <label>Category <select id="newItemCat"></select></label>
+          <label>Name <input id="newItemName" placeholder="Margherita pizza" /></label>
+          <label>Price <input id="newItemPrice" type="number" min="0.01" step="0.01" value="9.50" /></label>
+          <button id="addItemMenuBtn" class="btn btn-plain">Add item</button>
+        </div>
+      </details>
+    </section>
+  </main>
+
+  <footer>
+    <p>Live build. Bookings, orders and billing run in Java — restart the server with <code>--fresh</code> for clean seed data.</p>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
